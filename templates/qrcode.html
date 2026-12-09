@@ -1,0 +1,65 @@
+<!DOCTYPE html>
+<html lang="pt-BR">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>QR Code de acesso · ATLAS IF</title>
+  <style>
+    @page { size: A4; margin: 14mm; }
+    * { box-sizing: border-box; margin: 0; padding: 0; }
+    body { min-height: 100vh; display: flex; flex-direction: column; align-items: center; background: #eef2f0;
+      font-family: Inter, Helvetica, Arial, sans-serif; color: #12261c; }
+    .barra { width: 100%; display: flex; justify-content: center; gap: 10px; padding: 12px; background: #fff; border-bottom: 1px solid #dfe5e1; }
+    .barra button, .barra a { padding: 9px 18px; font: 600 14px Inter, Helvetica, Arial, sans-serif; border-radius: 9px; cursor: pointer; text-decoration: none; }
+    .barra button { color: #fff; background: #0b6b43; border: 0; }
+    .barra a { color: #374151; background: #fff; border: 1px solid #d1d5db; }
+    .cartaz { width: min(520px, 94vw); margin: 24px auto; padding: 36px 32px 28px; text-align: center; background: #fff;
+      border-radius: 22px; box-shadow: 0 10px 30px rgba(16,40,28,.10); }
+    .logos { display: flex; align-items: center; justify-content: center; gap: 14px; margin-bottom: 18px; }
+    .logos img { height: 46px; }
+    .logos .if { filter: brightness(0) saturate(100%) invert(26%) sepia(60%) saturate(700%) hue-rotate(115deg); }
+    h1 { font-size: 26px; font-weight: 800; color: #0b6b43; }
+    .sub { margin-top: 6px; font-size: 15px; color: #4b5d53; }
+    .qr { width: min(340px, 78vw); margin: 22px auto 14px; padding: 10px; border: 2px solid #0b6b43; border-radius: 18px; }
+    .qr svg { display: block; width: 100%; height: auto; }
+    .url { display: inline-block; max-width: 100%; padding: 8px 14px; font: 600 15px "JetBrains Mono", Consolas, monospace;
+      color: #0b3d26; background: #eaf5ef; border-radius: 10px; word-break: break-all; }
+    ol { margin: 20px auto 0; max-width: 400px; padding-left: 20px; text-align: left; font-size: 14px; line-height: 1.7; color: #33443b; }
+    .aviso { margin-top: 18px; padding: 10px 14px; font-size: 13px; line-height: 1.5; color: #7a4b00; background: #fff6e0;
+      border: 1px solid #f3d58c; border-radius: 10px; text-align: left; }
+    .rodape { margin-top: 18px; font-size: 12px; color: #7b8a82; }
+    @media print {
+      body { background: #fff; }
+      .barra { display: none; }
+      .cartaz { box-shadow: none; margin: 0 auto; }
+      .aviso.tela { display: none; }
+    }
+  </style>
+</head>
+<body>
+  <div class="barra">
+    <button type="button" onclick="window.print()">Imprimir cartaz</button>
+    <a href="{{ url_for('login') }}">Ir para o sistema</a>
+  </div>
+  <main class="cartaz">
+    <div class="logos">
+      <img class="if" src="{{ url_for('static', filename='img/logo-if.png') }}" alt="IFPI">
+      <img src="{{ url_for('static', filename='img/logo-atlas.png') }}" alt="">
+    </div>
+    <h1>ATLAS IF · Setor de Saúde</h1>
+    <p class="sub">Aponte a câmera do celular para o código e acesse o sistema.</p>
+    <div class="qr" role="img" aria-label="QR Code com o endereço {{ url }}">{{ svg }}</div>
+    <span class="url">{{ url }}</span>
+    <ol>
+      <li>Abra a câmera do celular (ou um leitor de QR Code).</li>
+      <li>Aponte para o código e toque no link que aparecer.</li>
+      <li>Entre com o seu usuário e senha do ATLAS IF.</li>
+    </ol>
+    {% if rede_local %}
+    <p class="aviso tela">Este endereço é da rede local: só abre em celulares conectados ao <b>mesmo Wi-Fi</b> do computador que está rodando o sistema.
+      Quando o ATLAS IF for hospedado, o QR Code passa a usar o endereço público automaticamente (ou defina a variável <b>URL_PUBLICA</b>).</p>
+    {% endif %}
+    <p class="rodape">IFPI · Campus Paulistana</p>
+  </main>
+</body>
+</html>

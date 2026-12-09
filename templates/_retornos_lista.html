@@ -1,0 +1,13 @@
+<div class="retornos-lista">
+{% for r in retornos %}
+  <div class="retorno-item {{ 'hoje' if r.quando_txt == 'Hoje' }}">
+    <div class="retorno-data"><b>{{ r.data_hora.strftime('%d') }}</b><span>{{ r.data_hora.strftime('%m/%Y') }}</span></div>
+    <div class="grow">
+      <strong>{{ r.quando_txt }} · {{ r.data_txt }}</strong>
+      <small>{{ r.motivo_txt }}</small>
+      <small class="motivo">{% if r.prof_nome %}Com {{ r.prof_nome }}{% if r.prof_cargo %} – {{ r.prof_cargo }}{% endif %}{% else %}Setor de Saúde{% endif %}{% if r.atend_data %} · marcado no atendimento de {{ r.atend_data|dataBR }}{% endif %}</small>
+    </div>
+    <span class="badge {{ 'verde' if r.status == 'concluido' else ('vermelho' if r.urgente else 'amarelo') }}">{{ 'Realizado' if r.status == 'concluido' else ('Urgente' if r.urgente else 'Agendado') }}</span>
+  </div>
+{% endfor %}
+</div>
