@@ -34,7 +34,7 @@
             data-id="{{ u.id }}" data-nome="{{ u.nome }}" data-email="{{ u.usuario }}" data-cargo="{{ u.cargo or '' }}"
             data-campus="{{ u.campus or '' }}" data-nivel="{{ u.nivel }}" data-siape="{{ u.siape or '' }}">Editar</button>
           {% if u.id != session['user_id'] %}
-          <form method="post" action="{{ url_for('status_usuario', uid=u.id) }}" data-confirma="{{ 'Desativar' if u.ativo else 'Reativar' }} {{ u.nome }}?">{{ csrf_input() }}
+          <form method="post" action="{{ url_for('status_usuario', uid=u.id) }}" data-confirmar="{{ 'Desativar' if u.ativo else 'Reativar' }} {{ u.nome }}?" data-confirmar-botao="{{ 'Desativar' if u.ativo else 'Reativar' }}">{{ csrf_input() }}
             <button type="submit" class="{{ 'btn-perigo' if u.ativo else 'btn-sec' }} peq">{{ 'Desativar' if u.ativo else 'Reativar' }}</button>
           </form>
           {% endif %}
@@ -105,7 +105,6 @@
       if (edit) for (const [k, id] of Object.entries(campos)) document.getElementById(id).value = d[k] ?? '';
       m.showModal();
     }
-    document.querySelectorAll('form[data-confirma]').forEach(fm => fm.addEventListener('submit', e => { if (!confirm(fm.dataset.confirma)) e.preventDefault(); }));
     const novo = document.getElementById('novo-usuario');
     if (novo) novo.onclick = () => abrir(null);
     document.querySelectorAll('.editar-usr').forEach(b => b.onclick = () => abrir({...b.dataset}));

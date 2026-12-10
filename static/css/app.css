@@ -107,7 +107,7 @@ a { text-decoration: none; color: inherit; }
 .flash { padding: 12px 16px; font-size: 14px; border-radius: 10px; background: #dcf5e8; color: #0b6b43; border: 1px solid #b7e8cf; }
 .flash.erro { background: #fef2f2; color: #b42318; border-color: #fecaca; }
 
-.estreito { width: 100%; max-width: 768px; margin: 0 auto; display: flex; flex-direction: column; gap: 20px; }
+.estreito { width: 100%; max-width: none; margin: 0 auto; display: flex; flex-direction: column; gap: 20px; }
 .badge.grande { padding: 6px 14px; font-size: 13px; font-weight: 500; }
 .stepper { list-style: none; display: flex; align-items: center; gap: 10px; padding: 16px 18px; background: #fff; border-radius: 16px; box-shadow: 0 1px 3px rgba(16,24,40,.08); }
 .stepper li { display: flex; align-items: center; gap: 8px; flex: 1; font-size: 13px; font-weight: 500; color: #9ca3af; white-space: nowrap; }
@@ -316,7 +316,7 @@ button.btn-sec.peq:hover { background: #f9fafb; }
 .modal footer .btn-sec { border: 1px solid #e5e7eb; }
 @media (max-width: 700px) { .mat-stats { grid-template-columns: 1fr; } }
 
-.estreito.largo { max-width: 820px; } .estreito.medio { max-width: 640px; }
+.estreito.largo, .estreito.medio { max-width: none; }
 .hero { padding: 28px 32px; color: #fff; border-radius: 18px; background: linear-gradient(135deg, #005a34 0%, #00713f 100%); box-shadow: 0 6px 18px rgba(0,90,52,.22); }
 .hero p { font-size: 13px; font-weight: 500; }
 .hero h1 { margin: 6px 0 10px; font-size: 26px; font-weight: 700; }
@@ -623,3 +623,5 @@ a.btn-sec { display: inline-flex; align-items: center; gap: 6px; text-decoration
 .hist summary .grow { min-width: 0; }
 .hist summary .grow strong, .hist summary .grow small { display: block; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 @media (max-width: 900px) { .tags { width: auto; justify-content: flex-start; flex-wrap: wrap; } }
+.modal-confirmar { width: 440px; }
+.texto-confirmar { font-size: 14.5px; line-height: 1.55; color: #374151; }

@@ -8,6 +8,33 @@
     if (/^\d{3}$/.test(v)) el.value = `${v.slice(0, 2)},${v[2]}`;
   }, true);
 
+  const modalConf = $('modal-confirmar');
+  if (modalConf) {
+    const texto = $('confirmar-texto'), ok = $('confirmar-ok');
+    let pendente = null;
+    const fechar = () => { pendente = null; modalConf.close(); };
+    window.confirmar = (msg, acao, botao = 'Confirmar') => {
+      pendente = acao;
+      texto.textContent = msg;
+      ok.textContent = botao;
+      modalConf.showModal();
+      setTimeout(() => ok.focus(), 30);
+    };
+    ok.onclick = () => { const acao = pendente; pendente = null; modalConf.close(); if (acao) acao(); };
+    modalConf.querySelectorAll('.fechar').forEach(b => (b.onclick = fechar));
+    modalConf.addEventListener('click', e => { if (e.target === modalConf) fechar(); });
+    document.addEventListener('submit', e => {
+      const form = e.target;
+      if (!form.dataset.confirmar || form.dataset.confirmado) return;
+      e.preventDefault();
+      const sub = e.submitter;
+      window.confirmar(form.dataset.confirmar, () => {
+        form.dataset.confirmado = '1';
+        form.requestSubmit(sub || undefined);
+      }, form.dataset.confirmarBotao || 'Confirmar');
+    });
+  }
+
   const modalEx = $('modal-excluir');
   if (modalEx) {
     const campo = $('excluir-digitado'), btn = $('excluir-confirmar'), texto = $('excluir-texto');

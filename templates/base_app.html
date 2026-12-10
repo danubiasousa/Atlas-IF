@@ -90,6 +90,14 @@
     <button type="button" class="btn-excluir-forte" id="excluir-confirmar" disabled>Excluir definitivamente</button>
   </footer>
 </dialog>
+<dialog id="modal-confirmar" class="modal modal-confirmar">
+  <header><h3 id="confirmar-titulo">Confirmar</h3><button type="button" class="fechar" aria-label="Fechar">×</button></header>
+  <div class="modal-corpo"><p id="confirmar-texto" class="texto-confirmar"></p></div>
+  <footer>
+    <button type="button" class="btn-sec fechar">Cancelar</button>
+    <button type="button" class="btn-primario" id="confirmar-ok">Confirmar</button>
+  </footer>
+</dialog>
 <script src="{{ url_for('static', filename='js/comum.js') }}"></script>
 <script>
   (() => {

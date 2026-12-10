@@ -46,7 +46,7 @@
             data-data_nascimento="{{ a.data_nascimento.isoformat() if a.data_nascimento else '' }}"
             data-ativo="{{ 1 if a.ativo else 0 }}" data-total="{{ a.total }}">Editar</button>
           <form method="post" action="{{ url_for('nova_senha_aluno', aluno_id=a.id) }}" style="display:inline"
-                onsubmit='return confirm({{ ("Voltar a senha de " ~ a.nome ~ " para a inicial (data de nascimento)?")|tojson }})'>{{ csrf_input() }}
+                data-confirmar="{{ 'Voltar a senha de ' ~ a.nome ~ ' para a inicial (data de nascimento)?' }}" data-confirmar-botao="Voltar senha">{{ csrf_input() }}
             <button type="submit" class="btn-sec peq" title="Voltar para a senha inicial (data de nascimento)">Senha</button></form>
         </td>
       </tr>

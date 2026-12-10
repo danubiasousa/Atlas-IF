@@ -6,7 +6,7 @@ from rotas_odonto_materiais import (ODONTO_CARGOS, DENTES, FACES, SITUACOES, PRO
 PROCEDIMENTOS = ["Verificação de sinais vitais", "Aferição de pressão arterial", "Aferição de frequência cardíaca",
                  "Aferição de frequência respiratória", "Aferição de temperatura", "Oximetria de pulso",
                  "Aferição de glicemia", "Antropometria (peso e altura)", "Curativo simples",
-                 "Administração de medicamento oral", "Aplicação de compressa", "Nebulização", "Inalação"]
+                 "Administração de medicamento oral", "Aplicação de compressa"]
 PROC_POR_SINAL = {"pressao": "Aferição de pressão arterial", "fc": "Aferição de frequência cardíaca",
                   "fr": "Aferição de frequência respiratória", "temperatura": "Aferição de temperatura",
                   "saturacao": "Oximetria de pulso", "glicemia": "Aferição de glicemia",
@@ -18,7 +18,7 @@ SINAIS = [("pressao", "Pressão arterial", "120/80", "mmHg"), ("fc", "Freq. card
           ("glicemia", "Glicemia", "95", "mg/dL")]
 
 REGRAS_SINAIS = {"pressao": ("pa", None, None, True), "fc": ("int", 20, 250, True), "fr": ("int", 4, 80, False),
-                 "temperatura": ("dec", 30, 45, True), "saturacao": ("int", 40, 100, True),
+                 "temperatura": ("dec", 30, 45, False), "saturacao": ("int", 40, 100, False),
                  "peso": ("dec", 2, 350, False), "altura": ("int", 50, 230, False), "glicemia": ("int", 10, 999, False)}
 ANAMNESE = ["historico", "alergias", "medicamentos_uso", "doencas", "encaminhado_por"]
 ANAMNESE_OBRIGATORIA = ["alergias", "medicamentos_uso"]
