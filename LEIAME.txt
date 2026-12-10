@@ -25,14 +25,19 @@ LOGIN (v2.6)
 
 ESQUECI A SENHA (código de 6 dígitos, vale 1 minuto, 5 tentativas; depois do código vem a tela da nova senha)
 Sem configuração, o código aparece no TERMINAL onde o app.py está rodando (modo de teste).
-Para enviar de verdade, defina antes de rodar:
+Na versão online o e-mail sai pelo Brevo (veja VERSÃO ONLINE, mais abaixo).
+Para enviar de verdade no computador, defina antes de rodar:
    E-mail (SMTP):  set SMTP_HOST=smtp.gmail.com
                    set SMTP_PORT=587
                    set SMTP_USER=conta@gmail.com
                    set SMTP_PASSWORD=senha_de_app
                    set SMTP_FROM=conta@gmail.com
+   E-mail (Brevo): set BREVO_API_KEY=xkeysib-...
+                   set BREVO_REMETENTE=email_confirmado_no_brevo
+                   (se BREVO_API_KEY existir, o Brevo é usado no lugar do SMTP)
    SMS:            set SMS_WEBHOOK_URL=https://endereco-do-provedor
                    set SMS_TOKEN=token_do_provedor   (opcional)
+                   SMS não tem opção gratuita: precisa contratar um serviço pago.
 
 CALENDÁRIO
 Os dias sem atendimento (sábados, domingos, feriados, pontos facultativos e recesso)
@@ -50,7 +55,32 @@ ACESSAR PELO CELULAR (sem hospedar)
 3) Digite esse endereço no navegador do celular.
 4) Se o Windows perguntar sobre o Firewall, clique em "Permitir acesso" (rede privada).
    Se não abrir: Painel de Controle > Firewall do Windows > Permitir um aplicativo > marque o Python.
-Fora do Wi-Fi (4G) só funciona hospedando o sistema ou usando um túnel (ngrok, Cloudflare Tunnel).
+Fora do Wi-Fi (4G), use a versão online: https://atlas-if.onrender.com
+
+VERSÃO ONLINE (HOSPEDADA)
+Endereço: https://atlas-if.onrender.com
+Tudo no plano gratuito, sem cartão de crédito:
+   Render      -> roda o sistema (Start Command: gunicorn wsgi:app ; Instance Type: Free)
+   TiDB Cloud  -> banco de dados compatível com MySQL (plano Starter, região N. Virginia)
+   Brevo       -> envio do código de recuperação por e-mail (até 300 por dia)
+- O site "dorme" depois de 15 minutos sem uso; o primeiro acesso depois disso demora uns 50 segundos.
+- O Render gratuito bloqueia e-mail por SMTP, por isso o envio é pelo Brevo.
+- Variáveis no Render (Environment): DB_HOST, DB_PORT (4000), DB_USER, DB_PASSWORD, DB_NAME (atlas_if),
+  DB_SSL (1), SECRET_KEY, BREVO_API_KEY e BREVO_REMETENTE. As senhas ficam só lá, nunca no código.
+- Atualizar o site: Commit + Sincronizar no VS Code. O Render publica sozinho em uns 3 minutos
+  (depois aperte Ctrl+F5). Se quebrar: Render > Events > Rollback.
+- Levar dados do XAMPP: exporte no phpMyAdmin só os DADOS (Personalizado > dados > "Tabela truncada
+  antes do insert") e mande pelo Prompt de Comando:
+     C:\xampp\mysql\bin\mysql.exe -h HOST -P 4000 -u USUARIO -p --ssl atlas_if < "C:\caminho\arquivo.sql"
+  O arquivo completo do phpMyAdmin dá erro no TiDB (auto_increment).
+- Cópia de segurança:
+     C:\xampp\mysql\bin\mysqldump.exe -h HOST -P 4000 -u USUARIO -p --ssl atlas_if > C:\xampp\backup_atlas.sql
+- Dar acesso de Supervisor (aba Usuários) pelo SQL Editor do TiDB:
+     UPDATE atlas_if.usuarios SET nivel = 'Supervisor' WHERE nome LIKE 'Fulano%';
+  Depois a pessoa precisa sair e entrar de novo.
+- A chave do Brevo expira com 90 dias sem uso: gere outra e troque BREVO_API_KEY no Render.
+- O QR Code aponta para o site online. Para gerar de novo (com o MySQL do XAMPP ligado, no PowerShell):
+     $env:URL_PUBLICA="https://atlas-if.onrender.com"; python app.py
 NOVIDADES DA v2.7
 - Recusar solicitação: abre um formulário do próprio sistema (motivos prontos + justificativa obrigatória).
   Solicitações recusadas ficam no Painel com o botão "Desfazer recusa e aceitar" (ex.: mudou o dia de PGD).
@@ -60,7 +90,7 @@ NOVIDADES DA v2.7
   (1º, 2º ou 3º ano) escolhidos em listas. Os alunos antigos com "2° INFO" viram "2º ano".
 - Excluir (atendimento, aluno, material): só apaga depois de digitar "excluir" na janela de confirmação.
 - Anamnese: só Alergias e Medicamentos em uso são obrigatórios (lista ANAMNESE_OBRIGATORIA em rotas_atendimento.py).
-  Sinais vitais: obrigatórios PA, FC, temperatura e saturação; FR, peso, altura e glicemia são opcionais (REGRAS_SINAIS).
+  Sinais vitais: obrigatórios só PA e FC; FR, temperatura, saturação, peso, altura e glicemia são opcionais (REGRAS_SINAIS).
 - Pesquisa: em Alunos, Histórico, Materiais e no Novo Atendimento as sugestões aparecem a partir da 1ª letra
   e a lista se atualiza sozinha, sem apertar Enter.
 - Procedimentos: o que foi aferido nos sinais vitais já vem marcado (etiqueta "automático").
@@ -81,3 +111,10 @@ NOVIDADES DA v2.7
 - Temperatura: ao digitar 3 números (365) vira 36,5 automaticamente.
 - Usuários de teste (não pedem troca de senha): servidor "teste" / setorsaude2026 (Supervisor) e
   aluno 2025120IIPI9999 / 01012009. No primeiro acesso dos outros usuários há o botão "Trocar depois".
+
+AJUSTES DE DEZEMBRO/2026
+- Confirmações (voltar a senha do aluno, desativar ou reativar usuário) abrem uma janela no visual do
+  sistema, no lugar da caixinha cinza do navegador.
+- Telas de atendimento, registro posterior, edição de atendimento e Minha conta ocupam a largura toda.
+- Procedimentos: saíram Nebulização e Inalação (o campus não oferece). Atendimentos antigos não mudam.
+- Sinais vitais: temperatura e saturação passaram a ser opcionais.
