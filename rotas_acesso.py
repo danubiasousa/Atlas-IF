@@ -60,7 +60,7 @@ def iniciar_sessao(user):
 def precisa_primeiro_acesso(user):
     if user.get("usuario_teste"):
         return False
-    return bool(user.get("trocar_senha")) or not (user.get("email_recuperacao") and user.get("telefone_recuperacao"))
+    return bool(user.get("trocar_senha")) or not user.get("email_recuperacao")
 
 
 @app.route("/", methods=["GET", "POST"])
@@ -155,7 +155,6 @@ def primeiro_acesso():
     if request.method == "POST":
         f = request.form
         email = normalizar_email(f.get("email_recuperacao"))
-        tel = normalizar_telefone(f.get("telefone_recuperacao"))
         erro = None
         if ctx["troca"]:
             erro = validar_nova_senha(user, f.get("nova", ""), f.get("confirma", ""), user["senha_hash"])
@@ -165,8 +164,6 @@ def primeiro_acesso():
             erro = "Use um e-mail pessoal diferente do seu login institucional, para conseguir recuperar o acesso."
         elif not erro and user["perfil"] == "aluno" and email_em_uso(email, user["id"]):
             erro = "Esse e-mail já está cadastrado para outra pessoa. Use outro e-mail."
-        elif not erro and not tel:
-            erro = "Informe um telefone com DDD, por exemplo (89) 99999-9999."
         if erro:
             flash(erro)
             return render_template("primeiro_acesso.html", **ctx, email=f.get("email_recuperacao", ""),
@@ -175,10 +172,9 @@ def primeiro_acesso():
             if ctx["troca"]:
                 cur.execute("UPDATE usuarios SET senha_hash=%s, trocar_senha=0, senha_alterada_em=%s WHERE id=%s",
                             (generate_password_hash(f["nova"]), agora(), user["id"]))
-            cur.execute("UPDATE usuarios SET email_recuperacao=%s, telefone_recuperacao=%s WHERE id=%s",
-                        (email, tel, user["id"]))
+            cur.execute("UPDATE usuarios SET email_recuperacao=%s WHERE id=%s", (email, user["id"]))
         resp = iniciar_sessao(usuario_por_id(user["id"]))
-        flash("Tudo certo! Sua senha e seus contatos de recuperação foram salvos.", "ok")
+        flash("Tudo certo! Sua senha e seu e-mail de recuperação foram salvos.", "ok")
         return resp
 
     return render_template("primeiro_acesso.html", **ctx, email=user.get("email_recuperacao") or "",
@@ -197,8 +193,8 @@ def esqueci_senha():
         if not user:
             flash("Usuário não encontrado ou inativo.")
             return render_template("recuperar.html", etapa="usuario", versao=VERSAO, usuario=request.form.get("usuario", ""))
-        if not (user.get("email_recuperacao") or user.get("telefone_recuperacao")):
-            flash("Esse usuário ainda não cadastrou e-mail nem telefone de recuperação. "
+        if not user.get("email_recuperacao"):
+            flash("Esse usuário ainda não cadastrou um e-mail de recuperação. "
                   "Procure o Setor de Saúde para voltar à senha inicial.")
             return render_template("recuperar.html", etapa="usuario", versao=VERSAO, usuario=request.form.get("usuario", ""))
         session.clear()
@@ -214,8 +210,6 @@ def canais_do_usuario(user):
     canais = []
     if user.get("email_recuperacao"):
         canais.append(("email", "E-mail", mascarar_email(user["email_recuperacao"])))
-    if user.get("telefone_recuperacao"):
-        canais.append(("sms", "SMS", mascarar_telefone(user["telefone_recuperacao"])))
     return canais
 
 
@@ -248,10 +242,10 @@ def enviar_codigo_rec():
                 flash("Muitos pedidos de código na última hora. Tente novamente mais tarde.")
                 return redirect(url_for("enviar_codigo_rec"))
             codigo = gerar_codigo()
-            destino = user["email_recuperacao"] if canal == "email" else user["telefone_recuperacao"]
+            destino = user["email_recuperacao"]
             status = enviar_codigo(canal, destino, codigo, user["nome"])
             if not status:
-                flash("Não foi possível enviar o código agora. Tente o outro canal ou procure o Setor de Saúde.")
+                flash("Não foi possível enviar o código agora. Tente de novo em instantes ou procure o Setor de Saúde.")
                 return redirect(url_for("enviar_codigo_rec"))
             cur.execute("UPDATE codigos_recuperacao SET usado=1 WHERE usuario_id=%s AND usado=0", (user["id"],))
             cur.execute("INSERT INTO codigos_recuperacao (usuario_id, canal, codigo_hash, expira_em, criado_em) "
@@ -260,7 +254,7 @@ def enviar_codigo_rec():
         session["rec_canal"] = canal
         session["rec_destino"] = next(c[2] for c in canais if c[0] == canal)
         if status == "simulado":
-            flash("Modo de teste: o envio por " + ("e-mail" if canal == "email" else "SMS") + " ainda não foi configurado, "
+            flash("Modo de teste: o envio por e-mail ainda não foi configurado, "
                   "então o código foi mostrado no terminal onde o sistema está rodando.", "ok")
         else:
             flash(f"Enviamos um novo código de 6 dígitos para {session['rec_destino']}.", "ok")
@@ -356,16 +350,14 @@ def minha_conta():
                 flash("Senha alterada com sucesso.", "ok")
             else:
                 email = normalizar_email(f.get("email_recuperacao"))
-                tel = normalizar_telefone(f.get("telefone_recuperacao"))
-                if not email or not tel:
-                    flash("Informe um e-mail válido e um telefone com DDD.", "erro")
+                if not email:
+                    flash("Informe um e-mail válido.", "erro")
                     return redirect(url_for("minha_conta"))
                 if user["perfil"] == "aluno" and email_em_uso(email, user["id"]):
                     flash("Esse e-mail já está cadastrado para outra pessoa. Use outro e-mail.", "erro")
                     return redirect(url_for("minha_conta"))
-                cur.execute("UPDATE usuarios SET email_recuperacao=%s, telefone_recuperacao=%s WHERE id=%s",
-                            (email, tel, user["id"]))
-                flash("Contatos de recuperação atualizados.", "ok")
+                cur.execute("UPDATE usuarios SET email_recuperacao=%s WHERE id=%s", (email, user["id"]))
+                flash("E-mail de recuperação atualizado.", "ok")
         return redirect(url_for("minha_conta"))
     return render_template("minha_conta.html", ativo="conta", user=user, regras=REGRAS_SENHA, especiais=ESPECIAIS)
 

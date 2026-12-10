@@ -24,7 +24,7 @@
         </form>
 
         {% elif etapa == 'canal' %}
-        <p class="subtitle">{{ user.nome.split()[0] }}, para onde enviamos o código de 6 dígitos?</p>
+        <p class="subtitle">{{ user.nome.split()[0] }}, vamos enviar um código de 6 dígitos para o seu e-mail:</p>
         <form method="post" action="{{ url_for('enviar_codigo_rec') }}">{{ csrf_input() }}
           <div class="canais">
             {% for valor, rotulo, destino in canais %}
@@ -52,7 +52,6 @@
             Reenviar código{% if espera %} em <span>{{ espera }}</span>s{% endif %}
           </button>
         </form>
-        <a class="link-esqueci centro" href="{{ url_for('enviar_codigo_rec') }}">Enviar por outro canal</a>
         <script>
           (() => {
             const mmss = s => `${Math.floor(s / 60)}:${String(s % 60).padStart(2, '0')}`;

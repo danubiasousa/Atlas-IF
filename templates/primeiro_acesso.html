@@ -5,7 +5,7 @@
         <p class="subtitle">
           Olá, {{ user.nome.split()[0] }}!
           {% if troca %}Você entrou com a senha inicial. Escolha a sua senha pessoal e cadastre como recuperar o acesso.
-          {% else %}Cadastre um e-mail e um telefone para receber o código caso esqueça a senha.{% endif %}
+          {% else %}Cadastre um e-mail para receber o código caso esqueça a senha.{% endif %}
         </p>
 
         {% include "_mensagens_publico.html" %}
@@ -25,10 +25,6 @@
           <label for="email_recuperacao">E-mail de recuperação</label>
           {% if user.perfil == 'aluno' %}<p class="dica">Depois você também poderá entrar com este e-mail, além da matrícula.</p>{% endif %}
           <input type="email" id="email_recuperacao" name="email_recuperacao" value="{{ email }}" placeholder="seuemail@gmail.com" required>
-
-          <label for="telefone_recuperacao">Telefone de recuperação (SMS)</label>
-          <input type="tel" id="telefone_recuperacao" name="telefone_recuperacao" value="{{ telefone }}" placeholder="(89)99999-9999" maxlength="14"
-                 inputmode="tel" required data-telefone>
 
           <button type="submit">Salvar e entrar</button>
           <button type="submit" name="acao" value="depois" class="btn-depois" formnovalidate>{{ 'Trocar depois' if troca else 'Fazer depois' }}</button>

@@ -36,7 +36,7 @@ No login dos servidores, basta digitar o nome.sobrenome que o sistema completa c
 
 ## O que o sistema faz
 
-- Login para profissionais e alunos, com recuperação de senha por código enviado ao e-mail. O envio por SMS já está no código, mas só funciona contratando um serviço de SMS, que é pago
+- Login para profissionais e alunos, com recuperação de senha por código enviado ao e-mail de recuperação
 - Cadastro, consulta, edição e exclusão de alunos. Aluno que já tem registros no setor é desativado em vez de excluído, para não perder o histórico
 - Edição e exclusão de atendimentos pelo histórico (só quem atendeu ou a supervisora)
 - Cadastro e edição dos profissionais do setor
@@ -205,7 +205,7 @@ A senha do aluno é a data de nascimento sem as barras. Alunos cadastrados depoi
 
 ## Primeiro acesso
 
-No primeiro login o sistema pede para criar uma senha nova (mínimo de 6 caracteres, com letra maiúscula, minúscula, número e caractere especial) e para cadastrar um e-mail e um telefone de recuperação. Pode usar qualquer e-mail e telefone para testar, por exemplo `teste@gmail.com` e `(89)99999-9999`.
+No primeiro login o sistema pede para criar uma senha nova (mínimo de 6 caracteres, com letra maiúscula, minúscula, número e caractere especial) e para cadastrar um e-mail de recuperação. Para testar, pode usar qualquer e-mail, por exemplo `teste@gmail.com`.
 
 Depois disso, a senha passa a ser a nova. Se esquecer, a supervisora pode voltar a senha de qualquer pessoa para a inicial (tela de Usuários ou botão "Senha" na tela de Alunos), ou dá para rodar `python resetar_senha.py mariana.moura`.
 

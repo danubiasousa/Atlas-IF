@@ -47,9 +47,11 @@
         <span class="avatar-lg">{{ session['nome']|iniciais }}</span>
         <div><strong>{{ session['nome'] }}</strong><small>{{ session['cargo'] }}{% if session['perfil'] == 'aluno' and session['turma'] %} · {{ session['turma'] }}{% endif %} · Paulistana</small></div>
       </div>
-      <button type="button" class="sair btn-qr-lateral" data-abrir-qr>{{ icon('qrcode', 15) }}<span>Mostrar QR Code</span></button>
-      <a class="sair conta-link" href="{{ url_for('minha_conta') }}">{{ icon('key', 15) }}<span>Minha conta · trocar senha</span></a>
-      <a class="sair" href="{{ url_for('sair') }}">{{ icon('logout', 15) }}<span>Sair do sistema</span></a>
+      <div class="side-links">
+        <button type="button" class="side-link" data-abrir-qr>{{ icon('qrcode', 16) }}<span>Mostrar QR Code</span></button>
+        <a class="side-link" href="{{ url_for('minha_conta') }}">{{ icon('key', 16) }}<span>Minha conta · trocar senha</span></a>
+        <a class="side-link" href="{{ url_for('sair') }}">{{ icon('logout', 16) }}<span>Sair do sistema</span></a>
+      </div>
     </div>
   </aside>
 
