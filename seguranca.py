@@ -78,7 +78,35 @@ def gerar_codigo():
     return f"{secrets.randbelow(1_000_000):06d}"
 
 
+
+def enviar_email_brevo(destino, assunto, texto):
+    dados = json.dumps({
+        "sender": {"name": "ATLAS IF", "email": os.getenv("BREVO_REMETENTE")},
+        "to": [{"email": destino}],
+        "subject": assunto,
+        "textContent": texto,
+    }).encode("utf-8")
+    pedido = urllib.request.Request(
+        "https://api.brevo.com/v3/smtp/email",
+        data=dados,
+        headers={
+            "api-key": os.getenv("BREVO_API_KEY"),
+            "content-type": "application/json",
+            "accept": "application/json",
+        },
+        method="POST",
+    )
+    try:
+        with urllib.request.urlopen(pedido, timeout=15) as resposta:
+            print("[e-mail] enviado pela Brevo, status", resposta.status)
+        return "enviado"
+    except Exception as erro:
+        print("[e-mail] falha na Brevo:", erro)
+        return None
+
 def enviar_email(destino, assunto, texto):
+    if os.getenv("BREVO_API_KEY"):
+        return enviar_email_brevo(destino, assunto, texto)
     host = os.getenv("SMTP_HOST")
     if not host:
         print(f"\n[ATLAS IF · e-mail simulado] Para: {destino}\n{assunto}\n{texto}\n", flush=True)
