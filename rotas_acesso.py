@@ -1,6 +1,4 @@
 from nucleo import *  
-from flask import Response
-from qrcodigo import QR
 
 def buscar_usuario(texto):
     texto = (texto or "").strip().lower().replace(" ", "")
@@ -652,11 +650,3 @@ def status_usuario(uid):
 def sair():
     session.clear()
     return redirect(url_for("login"))
-
-
-@app.route("/qrcode.svg")
-def qrcode_svg():
-    url = os.getenv("URL_PUBLICA") or request.host_url
-    if url.startswith("http://") and request.headers.get("X-Forwarded-Proto") == "https":
-        url = "https://" + url[len("http://"):]
-    return Response(QR(url).svg(), mimetype="image/svg+xml", headers={"Cache-Control": "no-cache"})

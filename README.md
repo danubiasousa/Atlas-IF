@@ -49,7 +49,6 @@ No login dos servidores, basta digitar o nome.sobrenome que o sistema completa c
 - Declaração de comparecimento preenchida automaticamente, para o aluno que veio no horário de aula
 - Controle de materiais e medicamentos, com aviso quando o estoque está baixo
 - Confirmações (como voltar a senha de um aluno ou desativar um usuário) aparecem numa janela no visual do próprio sistema
-- Botão "Mostrar QR Code" na tela de login e no menu lateral: abre o QR Code do site em tela cheia, para apresentar ou para os alunos acessarem pelo celular
 - Funciona no computador e no celular
 
 O setor não emite atestado, porque no campus não tem médico. Quando precisa, o aluno é encaminhado para a regional.
@@ -175,7 +174,7 @@ C:\xampp\mysql\bin\mysqldump.exe -h HOST -P 4000 -u USUARIO -p --ssl atlas_if > 
 
 - A chave do Brevo expira se ficar 90 dias sem uso. Se o e-mail parar de chegar, gere outra no Brevo e troque o `BREVO_API_KEY` no Render.
 - Como o remetente é um Gmail, o primeiro e-mail pode cair no Spam.
-- O botão "Mostrar QR Code" gera o código sozinho com o endereço do site (ou com `URL_PUBLICA`, se estiver definida). O arquivo `QR_Code_ATLAS_IF.svg` serve para imprimir e já aponta para o site online. Para gerar o arquivo de novo: `$env:URL_PUBLICA="https://atlas-if.onrender.com"; python app.py` (com o MySQL do XAMPP ligado).
+- O arquivo `QR_Code_ATLAS_IF.svg` aponta para o site online e serve para imprimir. Para gerar de novo: `$env:URL_PUBLICA="https://atlas-if.onrender.com"; python app.py` (com o MySQL do XAMPP ligado).
 
 ## Usuários para teste
 

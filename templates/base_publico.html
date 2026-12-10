@@ -29,7 +29,6 @@
         Acompanhamento Tecnológico de Logística e Atendimentos à Saúde do Instituto Federal do Piauí.
       </p>
       <p class="brand-campus">Campus Paulistana · Setor Saúde</p>
-      <button type="button" class="btn-qr-login" data-abrir-qr>Mostrar QR Code</button>
     </section>
 
     
@@ -40,27 +39,6 @@
     </section>
 
   </main>
-<dialog id="tela-qr" class="tela-qr" aria-label="QR Code de acesso ao ATLAS IF">
-  <button type="button" class="tela-qr-fechar" aria-label="Fechar">×</button>
-  <div class="tela-qr-conteudo">
-    <img class="tela-qr-logo" src="{{ url_for('static', filename='img/logo-atlas.png') }}" alt="">
-    <h2>Acesse o ATLAS IF</h2>
-    <p>Aponte a câmera do celular para o código</p>
-    <div class="tela-qr-codigo"><img src="{{ url_for('qrcode_svg') }}" alt="QR Code do ATLAS IF"></div>
-    <strong class="tela-qr-url" id="tela-qr-url"></strong>
-    <small>Aperte Esc ou clique fora para fechar</small>
-  </div>
-</dialog>
-<script>
-  (() => {
-    const tela = document.getElementById('tela-qr');
-    if (!tela) return;
-    document.getElementById('tela-qr-url').textContent = location.host;
-    document.querySelectorAll('[data-abrir-qr]').forEach(b => b.addEventListener('click', () => tela.showModal()));
-    tela.querySelector('.tela-qr-fechar').onclick = () => tela.close();
-    tela.addEventListener('click', e => { if (e.target === tela) tela.close(); });
-  })();
-</script>
   <script src="{{ url_for('static', filename='js/senha.js') }}"></script>
 </body>
 </html>
