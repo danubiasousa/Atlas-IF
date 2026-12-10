@@ -56,6 +56,8 @@ def iniciar_sessao(user):
 
 
 def precisa_primeiro_acesso(user):
+    if user.get("usuario_teste"):
+        return False
     return bool(user.get("trocar_senha")) or not (user.get("email_recuperacao") and user.get("telefone_recuperacao"))
 
 
@@ -141,6 +143,12 @@ def primeiro_acesso():
         session.pop("pendente_uid", None)
         return redirect(url_for("login"))
     ctx = dict(versao=VERSAO, user=user, regras=REGRAS_SENHA, especiais=ESPECIAIS, troca=bool(user["trocar_senha"]))
+
+    if request.method == "POST" and request.form.get("acao") == "depois":
+        resp = iniciar_sessao(user)
+        flash("Você deixou para depois: a troca de senha e os contatos de recuperação serão pedidos de novo no "
+              "próximo login. Se quiser, faça agora em “Minha conta”.", "ok")
+        return resp
 
     if request.method == "POST":
         f = request.form
@@ -363,12 +371,15 @@ def minha_conta():
 @app.route("/alunos")
 @profissional_required
 def alunos():
-    q, turma, data = (request.args.get(k, "").strip() for k in ("q", "turma", "data"))
+    q, turma, curso, data = (request.args.get(k, "").strip() for k in ("q", "turma", "curso", "data"))
     where, args = [], []
     if q:
-        where.append("(al.nome LIKE %s OR al.matricula LIKE %s OR al.turma LIKE %s)"); args += [f"%{q}%"] * 3
+        cond, extra = where_palavras(["al.nome", "al.matricula"], q)
+        where.append(cond); args += extra
     if turma:
         where.append("al.turma = %s"); args.append(turma)
+    if curso:
+        where.append("al.curso = %s"); args.append(curso)
     if data:
         where.append("EXISTS (SELECT 1 FROM atendimentos x WHERE x.aluno_id = al.id AND DATE(x.data_hora) = %s)"); args.append(data)
     sql = ("SELECT al.*, COUNT(a.id) AS total, MAX(a.data_hora) AS ultimo FROM alunos al "
@@ -378,9 +389,9 @@ def alunos():
         cur.execute(sql, args)
         lista = cur.fetchall()
         cur.execute("SELECT DISTINCT turma FROM alunos WHERE turma IS NOT NULL AND turma <> '' ORDER BY turma")
-        turmas = [r["turma"] for r in cur.fetchall()]
-    return render_template("alunos.html", alunos=lista, turmas=turmas, q=q, turma=turma, data=data,
-                           filtrado=bool(where))
+        turmas = sorted({r["turma"] for r in cur.fetchall()} | set(TURMAS))
+    return render_template("alunos.html", alunos=lista, turmas=turmas, q=q, turma=turma, curso=curso, data=data,
+                           cursos=CURSOS, opcoes_turma=TURMAS, filtrado=bool(where))
 
 
 RE_MATRICULA = re.compile(r"[A-Z0-9]{6,20}")
@@ -402,9 +413,13 @@ def ler_aluno(f):
     sexo = f.get("sexo")
     if sexo not in ("F", "M"):
         return None, "Informe o sexo do aluno."
-    return {"nome": nome, "matricula": matricula, "turma": f.get("turma", "").strip()[:40] or None,
-            "curso": f.get("curso", "").strip()[:120] or None, "campus": f.get("campus", "").strip()[:60] or "Paulistana",
-            "data_nascimento": nasc, "sexo": sexo}, None
+    curso, turma = f.get("curso", "").strip(), f.get("turma", "").strip()
+    if curso not in CURSOS:
+        return None, "Escolha o curso do aluno."
+    if turma not in TURMAS:
+        return None, "Escolha a turma do aluno (1º, 2º ou 3º ano)."
+    return {"nome": nome, "matricula": matricula, "turma": turma, "curso": curso,
+            "campus": "Paulistana", "data_nascimento": nasc, "sexo": sexo}, None
 
 
 @app.route("/alunos/novo", methods=["POST"])
@@ -453,7 +468,8 @@ def editar_aluno(aluno_id):
                         (d["nome"], d["matricula"], aluno_id))
             cur.execute("UPDATE solicitacoes SET aluno_nome=%s WHERE aluno_id=%s", (d["nome"], aluno_id))
             cur.execute("UPDATE procedimentos_odonto SET aluno_nome=%s WHERE aluno_id=%s", (d["nome"], aluno_id))
-            cur.execute("UPDATE retornos SET aluno_nome=%s WHERE aluno_nome=%s", (d["nome"], antigo["nome"]))
+            cur.execute("UPDATE retornos SET aluno_nome=%s, aluno_id=%s WHERE aluno_id=%s OR (aluno_id IS NULL AND aluno_nome=%s)",
+                        (d["nome"], aluno_id, aluno_id, antigo["nome"]))
             if antigo["usuario_id"]:
                 cur.execute("UPDATE usuarios SET usuario=%s, nome=%s, ativo=%s WHERE id=%s AND perfil='aluno'",
                             (d["matricula"].lower(), d["nome"], ativo, antigo["usuario_id"]))
@@ -476,11 +492,14 @@ def excluir_aluno(aluno_id):
         if not al:
             flash("Aluno não encontrado.", "erro")
             return redirect(url_for("alunos"))
+        if not confirmou_exclusao():
+            flash("Exclusão cancelada: para confirmar, digite “excluir”.", "erro")
+            return redirect(url_for("alunos"))
         cur.execute("SELECT (SELECT COUNT(*) FROM atendimentos WHERE aluno_id=%s) "
                     "+ (SELECT COUNT(*) FROM solicitacoes WHERE aluno_id=%s) "
                     "+ (SELECT COUNT(*) FROM procedimentos_odonto WHERE aluno_id=%s) "
-                    "+ (SELECT COUNT(*) FROM retornos WHERE aluno_nome=%s) AS n",
-                    (aluno_id, aluno_id, aluno_id, al["nome"]))
+                    "+ (SELECT COUNT(*) FROM retornos WHERE aluno_id=%s OR aluno_nome=%s) AS n",
+                    (aluno_id, aluno_id, aluno_id, aluno_id, al["nome"]))
         ligados = cur.fetchone()["n"]
         if ligados:
             cur.execute("UPDATE alunos SET ativo = 0 WHERE id = %s", (aluno_id,))

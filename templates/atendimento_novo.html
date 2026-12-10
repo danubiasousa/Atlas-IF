@@ -1,12 +1,20 @@
 {% extends "base_app.html" %}
-{% set ativo = 'atendimento' %}
-{% block titulo %}Novo Atendimento · ATLAS IF{% endblock %}
+{% set ativo = 'tardio' if tardio else 'atendimento' %}
+{% block titulo %}{{ 'Registro Posterior' if tardio else 'Novo Atendimento' }} · ATLAS IF{% endblock %}
 
 {% block conteudo %}
 <div class="estreito">
   <div class="page-head">
-    <div><h1>Novo Atendimento</h1><p class="mono">{{ codigo }} · {{ data_extenso }}</p></div>
-    <span class="badge amarelo grande">Em andamento</span>
+    <div><h1>{{ 'Registro Posterior de Atendimento' if tardio else 'Novo Atendimento' }}</h1><p class="mono">{{ codigo }} · {{ data_extenso }}</p></div>
+    <div class="head-acoes">
+      {% if tardio %}
+      <a class="btn-sec peq" href="{{ url_for('novo_atendimento') }}">← Atendimento normal</a>
+      <span class="badge azul grande">Registro posterior</span>
+      {% else %}
+      <a class="btn-sec peq" href="{{ url_for('novo_atendimento', modo='tardio') }}" title="Para lançar um atendimento feito quando o sistema estava fora do ar, sem internet ou sem energia">{{ icon('clock', 14) }}Registro posterior</a>
+      <span class="badge amarelo grande">Em andamento</span>
+      {% endif %}
+    </div>
   </div>
 
   <ol class="stepper" id="stepper">
@@ -14,10 +22,21 @@
     <li data-step="{{ loop.index0 }}"><span class="num">{{ loop.index }}</span><span class="rot">{{ rotulo }}</span></li>
     {% endfor %}
   </ol>
-  {% if fora_expediente %}
+  {% if tardio %}
+  <div class="flash info">Use esta tela para lançar um atendimento que aconteceu quando o sistema estava fora do ar,
+    sem internet ou sem energia. Informe o horário <b>real</b> de início e de término: é ele que vai para o histórico e
+    para a declaração de comparecimento. O registro fica marcado como “registro posterior”.</div>
+  {% elif fora_expediente %}
   <div class="flash erro">Agora são {{ hora }}, fora do expediente do setor ({{ texto_expediente }}).
-    Para registrar um atendimento já feito, ajuste a hora para quando o aluno foi atendido.</div>
+    Para lançar um atendimento já feito, use <a href="{{ url_for('novo_atendimento', modo='tardio') }}">Registro posterior</a>.</div>
   {% endif %}
+
+  <div class="flash aviso-rascunho" id="aviso-rascunho" hidden>
+    <span id="aviso-rascunho-texto"></span>
+    <span class="acoes-flash"><button type="button" class="btn-primario peq" id="rascunho-recuperar">Recuperar</button>
+      <button type="button" class="btn-sec peq" id="rascunho-descartar">Descartar</button></span>
+  </div>
+  <div class="flash erro" id="aviso-offline" hidden></div>
 
   <div class="card resp">
     <span class="avatar">{{ session['nome']|iniciais }}</span>
@@ -25,7 +44,8 @@
     <span class="tag-sessao">Sessão individual</span>
   </div>
 
-  <form id="form-atend" method="post" action="{{ url_for('novo_atendimento') }}" autocomplete="off">{{ csrf_input() }}
+  <form id="form-atend" method="post" action="{{ url_for('novo_atendimento') }}" autocomplete="off" data-modo="{{ 'tardio' if tardio else 'normal' }}">{{ csrf_input() }}
+    <input type="hidden" name="modo" value="{{ 'tardio' if tardio else 'normal' }}">
 
   
     <section class="card passo" data-step="0">
@@ -42,7 +62,12 @@
                  required pattern="[A-Za-z0-9]{6,20}" title="Só letras e números, sem espaços (ex.: 2025120IIPI0009)" data-filtro="alfanum"></div>
       </div>
       <div class="grid g5">
-        <div class="campo"><label for="turma">Turma</label><input type="text" id="turma" name="turma" value="{{ aluno_pre.turma if aluno_pre }}" class="mono" placeholder="2° INFO" required maxlength="40"></div>
+        <div class="campo"><label for="turma">Turma</label>
+          <select id="turma" name="turma" required>
+            <option value="">Selecione</option>
+            {% for t in turmas %}<option value="{{ t }}" {{ 'selected' if aluno_pre and aluno_pre.turma == t }}>{{ t }}</option>{% endfor %}
+            {% if aluno_pre and aluno_pre.turma and aluno_pre.turma not in turmas %}<option value="{{ aluno_pre.turma }}" selected>{{ aluno_pre.turma }}</option>{% endif %}
+          </select></div>
         <div class="campo"><label for="data_nascimento">Nascimento <small id="idade"></small></label>
           <input type="date" id="data_nascimento" name="data_nascimento" required min="1950-01-01" max="{{ data_iso }}"
                  value="{{ aluno_pre.data_nascimento.isoformat() if aluno_pre and aluno_pre.data_nascimento }}"
@@ -54,10 +79,33 @@
             <option value="F" {{ 'selected' if aluno_pre and aluno_pre.sexo == 'F' }}>Feminino</option>
             <option value="M" {{ 'selected' if aluno_pre and aluno_pre.sexo == 'M' }}>Masculino</option>
           </select></div>
-        <div class="campo"><label for="data">Data</label><input type="date" id="data" name="data" value="{{ data_iso }}" required></div>
+        {% if tardio %}
+        <div class="campo"><label for="data">Data do atendimento</label><input type="date" id="data" name="data" value="{{ data_iso }}" min="{{ data_min }}" max="{{ data_iso }}" required></div>
+        <div class="campo"><label for="hora">Início</label><input type="time" id="hora" name="hora" required step="60"
+          title="Hora real em que o aluno começou a ser atendido ({{ texto_expediente }})"></div>
+        {% else %}
+        <div class="campo"><label for="data">Data</label><input type="date" id="data" name="data" value="{{ data_iso }}" readonly required
+          title="No atendimento normal a data é a de hoje. Para outro dia, use “Registro posterior”."></div>
         <div class="campo"><label for="hora">Hora</label><input type="time" id="hora" name="hora" value="{{ hora }}" required
           title="O setor atende {{ texto_expediente }}"></div>
+        {% endif %}
       </div>
+      {% if tardio %}
+      <div class="bloco-tardio">
+        <div class="grid g3">
+          <div class="campo"><label for="hora_fim">Término</label><input type="time" id="hora_fim" name="hora_fim" required step="60"
+            title="Hora real em que o atendimento terminou"></div>
+          <div class="campo"><label for="motivo_tardio">Por que está registrando depois?</label>
+            <select id="motivo_tardio" name="motivo_tardio" required>
+              <option value="">Selecione</option>
+              {% for m in motivos_tardio %}<option>{{ m }}</option>{% endfor %}
+            </select></div>
+          <div class="campo" id="campo-motivo-outro" hidden><label for="motivo_tardio_outro">Descreva o motivo</label>
+            <input type="text" id="motivo_tardio_outro" name="motivo_tardio_outro" maxlength="80" placeholder="Ex.: atendimento no ginásio"></div>
+        </div>
+        <small class="nota" id="duracao-tardio">A duração padrão de um atendimento é de 30 minutos.</small>
+      </div>
+      {% endif %}
       <div class="campo"><label for="queixa">Queixa principal</label>
         <textarea id="queixa" name="queixa" rows="3" required minlength="3" maxlength="160" placeholder="Descreva a queixa principal do aluno..."></textarea></div>
       <label class="aviso-aula">
@@ -71,21 +119,21 @@
     
     <section class="card passo" data-step="1" hidden>
       <h3>Anamnese</h3>
-      <p class="nota">Todos os campos são obrigatórios. Quando não houver, use o botão “Nenhuma”.</p>
-      <div class="campo"><label for="historico">Histórico / Observações</label>
-        <textarea id="historico" name="historico" rows="4" required minlength="3" placeholder="Histórico de saúde, alergias, medicamentos em uso..."></textarea></div>
+      <p class="nota">Alergias e medicamentos em uso são obrigatórios (use “Nenhuma” quando não houver). Os demais campos são opcionais.</p>
+      <div class="campo"><label for="historico">Histórico / Observações{% if 'historico' not in anamnese_obrigatoria %} <small>(opcional)</small>{% endif %}</label>
+        <textarea id="historico" name="historico" rows="4" {{ 'required' if 'historico' in anamnese_obrigatoria }} minlength="3" maxlength="2000" placeholder="Histórico de saúde, queixas anteriores..."></textarea></div>
       <div class="grid g2">
-        <div class="campo"><label for="alergias">Alergias conhecidas <button type="button" class="nenhum" data-nenhum="alergias">Nenhuma</button></label>
-          <input type="text" id="alergias" name="alergias" required maxlength="255" placeholder="Ex: dipirona, penicilina..."
+        <div class="campo"><label for="alergias">Alergias conhecidas{% if 'alergias' not in anamnese_obrigatoria %} <small>(opcional)</small>{% endif %} <button type="button" class="nenhum" data-nenhum="alergias">Nenhuma</button></label>
+          <input type="text" id="alergias" name="alergias" {{ 'required' if 'alergias' in anamnese_obrigatoria }} maxlength="255" placeholder="Ex: dipirona, penicilina..."
                  pattern="[A-Za-zÀ-ÿ\s.,;\(\)\/\-]{3,}" title="Use só letras (ex.: dipirona, penicilina) ou “Nenhuma”." data-filtro="texto"></div>
-        <div class="campo"><label for="medicamentos_uso">Medicamentos em uso <button type="button" class="nenhum" data-nenhum="medicamentos_uso">Nenhum</button></label>
-          <input type="text" id="medicamentos_uso" name="medicamentos_uso" required maxlength="255" placeholder="Ex: metformina 500mg/dia"
+        <div class="campo"><label for="medicamentos_uso">Medicamentos em uso{% if 'medicamentos_uso' not in anamnese_obrigatoria %} <small>(opcional)</small>{% endif %} <button type="button" class="nenhum" data-nenhum="medicamentos_uso">Nenhum</button></label>
+          <input type="text" id="medicamentos_uso" name="medicamentos_uso" {{ 'required' if 'medicamentos_uso' in anamnese_obrigatoria }} maxlength="255" placeholder="Ex: metformina 500mg/dia"
                  pattern="[A-Za-zÀ-ÿ0-9\s.,;\(\)\/+%\-]{3,}" title="Nome do medicamento e dose (ex.: metformina 500mg/dia) ou “Nenhum”."></div>
-        <div class="campo"><label for="doencas">Doenças preexistentes <button type="button" class="nenhum" data-nenhum="doencas">Nenhuma</button></label>
-          <input type="text" id="doencas" name="doencas" required maxlength="255" placeholder="Ex: hipertensão, diabetes..."
+        <div class="campo"><label for="doencas">Doenças preexistentes{% if 'doencas' not in anamnese_obrigatoria %} <small>(opcional)</small>{% endif %} <button type="button" class="nenhum" data-nenhum="doencas">Nenhuma</button></label>
+          <input type="text" id="doencas" name="doencas" {{ 'required' if 'doencas' in anamnese_obrigatoria }} maxlength="255" placeholder="Ex: hipertensão, diabetes..."
                  pattern="[A-Za-zÀ-ÿ0-9\s.,;\(\)\/\-]{3,}" title="Ex.: hipertensão, diabetes tipo 1, ou “Nenhuma”."></div>
-        <div class="campo"><label for="encaminhado_por">Encaminhado por <button type="button" class="nenhum" data-nenhum="encaminhado_por" data-valor="Procura espontânea">Espontânea</button></label>
-          <input type="text" id="encaminhado_por" name="encaminhado_por" required maxlength="120" placeholder="Professor, coordenação..."
+        <div class="campo"><label for="encaminhado_por">Encaminhado por{% if 'encaminhado_por' not in anamnese_obrigatoria %} <small>(opcional)</small>{% endif %} <button type="button" class="nenhum" data-nenhum="encaminhado_por" data-valor="Procura espontânea">Espontânea</button></label>
+          <input type="text" id="encaminhado_por" name="encaminhado_por" {{ 'required' if 'encaminhado_por' in anamnese_obrigatoria }} maxlength="120" placeholder="Professor, coordenação..."
                  pattern="[A-Za-zÀ-ÿ\s.,\(\)\/\-]{3,}" title="Use só letras (ex.: Prof. João, Coordenação) ou “Procura espontânea”." data-filtro="texto"></div>
       </div>
     </section>
@@ -121,8 +169,10 @@
     <section class="card passo" data-step="3" hidden>
       <h3>Procedimentos</h3>
       <label class="rotulo-solto">Procedimentos realizados</label>
+      <p class="nota">O que já foi feito nas etapas anteriores (sinais vitais aferidos) vem marcado automaticamente.</p>
       <div class="grid g2 checks">
-        {% for p in procedimentos %}<label class="check"><input type="checkbox" name="proc" value="{{ p }}"><span>{{ p }}</span></label>{% endfor %}
+        {% for p in procedimentos %}{% set sinais_proc = proc_por_sinal|dictsort|selectattr(1, 'equalto', p)|map(attribute=0)|join(',') %}
+        <label class="check"><input type="checkbox" name="proc" value="{{ p }}" {% if loop.first %}data-sinais="*"{% elif sinais_proc %}data-sinais="{{ sinais_proc }}"{% endif %}><span>{{ p }}</span>{% if loop.first or sinais_proc %}<small class="auto-tag" hidden>automático</small>{% endif %}</label>{% endfor %}
       </div>
       <div class="campo"><label for="medicamentos_adm">Medicamentos administrados</label>
         <textarea id="medicamentos_adm" name="medicamentos_adm" rows="3" placeholder="Ex: Dipirona 500mg VO, 1 comprimido"></textarea></div>
@@ -130,9 +180,20 @@
         <label><input type="checkbox" name="enc_externo" value="1"> Encaminhar para serviço externo</label>
         <label><input type="checkbox" name="agendar_retorno" id="agendar_retorno" value="1"> Agendar retorno</label>
       </div>
-      <div class="campo" id="bloco-retorno" hidden>
-        <label for="retorno_data">Data e hora do retorno</label>
-        <input type="datetime-local" id="retorno_data" name="retorno_data">
+      <div id="bloco-retorno" hidden>
+        <div class="grid g2">
+          <div class="campo"><label for="retorno_dia">Data do retorno</label>
+            <input type="date" id="retorno_dia" name="retorno_dia" min="{{ data_iso }}"></div>
+          <div class="campo"><label for="retorno_hora">Horário</label>
+            <select id="retorno_hora" name="retorno_hora">
+              <option value="">Selecione</option>
+              <optgroup label="Manhã">{% for h in range(8, 12) %}{% for m in ('00', '30') %}<option value="{{ '%02d' % h }}:{{ m }}">{{ h }}h{{ m }}</option>{% endfor %}{% endfor %}</optgroup>
+              <optgroup label="Tarde">{% for h in range(14, 18) %}{% for m in ('00', '30') %}<option value="{{ '%02d' % h }}:{{ m }}">{{ h }}h{{ m }}</option>{% endfor %}{% endfor %}</optgroup>
+            </select></div>
+        </div>
+        <div class="aviso-dia" id="aviso-retorno" hidden><span></span>
+          <button type="button" class="btn-primario peq" id="retorno-proximo" hidden></button></div>
+        <small class="nota">O setor atende {{ texto_expediente }}, de segunda a sexta, exceto feriados e recesso.</small>
       </div>
     </section>
 

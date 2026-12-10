@@ -5,6 +5,7 @@
   <meta charset="UTF-8">
   <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
   <meta name="theme-color" content="#005a34">
+  <meta name="csrf-token" content="{{ csrf_token() }}">
   <title>{% block titulo %}ATLAS IF{% endblock %}</title>
   <link rel="preconnect" href="https://fonts.googleapis.com">
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
@@ -37,6 +38,7 @@
         </a>
         {% endif %}
         {% endfor %}
+        <a href="{{ url_for('novo_atendimento', modo='tardio') }}" class="{{ 'ativo' if ativo == 'tardio' }}">{{ icon('semrede', 18) }}<span>Registro posterior</span>{% if ativo == 'tardio' %}<i class="ponto"></i>{% endif %}</a>
       {% endif %}
     </nav>
 
@@ -47,6 +49,7 @@
       </div>
       <a class="sair conta-link" href="{{ url_for('minha_conta') }}">{{ icon('key', 15) }}<span>Minha conta · trocar senha</span></a>
       <a class="sair" href="{{ url_for('sair') }}">{{ icon('logout', 15) }}<span>Sair do sistema</span></a>
+      <small class="versao">ATLAS IF {{ versao }}</small>
     </div>
   </aside>
 
@@ -57,16 +60,37 @@
       </button>
       <span class="campus"><span class="so-pc">IFPI · Campus </span>Paulistana</span>
       <div class="pills">
-        <span class="pill"><i class="dot"></i>Online</span>
+        <span class="pill pill-conexao" id="pill-conexao" data-estado="online"><i class="dot"></i><span>Online</span></span>
         <span class="pill mono so-pc">{{ data_curta }}</span>
       </div>
     </header>
     <main class="conteudo">
+      {% if session['perfil'] != 'aluno' %}
+      <div class="card pendentes-offline" id="pendentes-offline" hidden>
+        <b class="titulo-pend"></b>
+        <p class="nota">Foram finalizados enquanto o sistema estava fora do ar ou sem internet. Ao enviar, entram como registro posterior, com o horário real do atendimento.</p>
+        <ul></ul>
+        <p class="flash erro" id="pendentes-msg" hidden></p>
+      </div>
+      {% endif %}
       {% for cat, msg in get_flashed_messages(with_categories=true) %}<div class="flash {{ cat }}">{{ msg }}</div>{% endfor %}
       {% block conteudo %}{% endblock %}</main>
   </div>
 
 </div>
+<dialog id="modal-excluir" class="modal modal-excluir">
+  <header><h3>Confirmar exclusão</h3><button type="button" class="fechar" aria-label="Fechar">×</button></header>
+  <div class="modal-corpo">
+    <p id="excluir-texto" class="texto-excluir"></p>
+    <div class="campo"><label for="excluir-digitado">Para confirmar, digite <b>excluir</b></label>
+      <input type="text" id="excluir-digitado" autocomplete="off" spellcheck="false" placeholder="excluir"></div>
+  </div>
+  <footer>
+    <button type="button" class="btn-sec fechar">Cancelar</button>
+    <button type="button" class="btn-excluir-forte" id="excluir-confirmar" disabled>Excluir definitivamente</button>
+  </footer>
+</dialog>
+<script src="{{ url_for('static', filename='js/comum.js') }}"></script>
 <script>
   (() => {
     const app = document.getElementById('app'), btn = document.getElementById('btn-menu');

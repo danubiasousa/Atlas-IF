@@ -6,7 +6,7 @@
 <div class="page-head">
   <div>
     <h1>Materiais e Medicamentos</h1>
-    <p>{{ total }} {{ 'item' if total == 1 else 'itens' }} no cadastro</p>
+    <p data-contagem="materiais">{{ total }} {{ 'item' if total == 1 else 'itens' }} no cadastro{% if filtrado %} · {{ itens|length }} encontrado{{ 's' if itens|length != 1 }}{% endif %}</p>
   </div>
   <button type="button" class="btn-primario" id="novo-item">{{ icon('plus', 16) }}Novo Item</button>
 </div>
@@ -18,7 +18,7 @@
 </section>
 
 <form class="card filtros" method="get" action="{{ url_for('materiais') }}">
-  <div class="busca-hist">{{ icon('search', 16) }}<input type="search" name="q" value="{{ q }}" placeholder="Buscar material ou medicamento..."></div>
+  <div class="busca-hist">{{ icon('search', 16) }}<input type="search" name="q" value="{{ q }}" placeholder="Buscar material ou medicamento..." data-busca="materiais" autocomplete="off"></div>
   <select name="categoria" onchange="this.form.submit()">
     <option value="">Todas</option>
     {% for c in categorias %}<option value="{{ c }}" {{ 'selected' if c == cat }}>{{ c }}</option>{% endfor %}
@@ -32,7 +32,7 @@
 <section class="card tabela-card">
   <table class="tabela tabela-mat">
     <thead><tr><th>Item</th><th>Categoria</th><th class="c">Qtd. atual</th><th class="c">Mín.</th><th>Estoque</th><th>Validade</th><th>Status</th><th></th></tr></thead>
-    <tbody>
+    <tbody data-resultados="materiais">
     {% for it in itens %}
       {% set cor = {'Crítico': 'critico', 'Baixo': 'baixo', 'Normal': 'normal'}[it.status] %}
       <tr>
@@ -107,13 +107,13 @@
       btnExcluir.hidden = !edit;
       if (edit) {
         btnExcluir.formAction = urlExcluir.replace('/0/', `/${d.id}/`);
+        btnExcluir.dataset.confirmarExclusao = `Excluir “${d.item}” do cadastro de materiais? Essa ação não pode ser desfeita.`;
         for (const [k, id] of Object.entries(campos)) document.getElementById(id).value = d[k] ?? '';
       }
       m.showModal();
     }
     document.getElementById('novo-item').onclick = () => abrir(null);
-    document.querySelectorAll('.editar').forEach(b => b.onclick = () => abrir({...b.dataset}));
-    btnExcluir.onclick = e => { if (!confirm('Excluir este item do cadastro?')) e.preventDefault(); };
+    document.addEventListener('click', e => { const b = e.target.closest('.editar'); if (b) abrir({...b.dataset}); });
     m.querySelectorAll('.fechar').forEach(b => (b.onclick = () => m.close()));
     m.addEventListener('click', e => { if (e.target === m) m.close(); });
   })();

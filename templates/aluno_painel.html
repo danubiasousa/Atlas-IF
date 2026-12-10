@@ -11,6 +11,22 @@
     <div class="hero-chips"><span class="mono">{{ session['matricula'] }}</span>{% if session['turma'] %}<span>{{ session['turma'] }}</span>{% endif %}</div>
   </section>
 
+  {% for s in novidades %}
+  <div class="flash {{ 'erro' if s.status == 'recusada' else 'ok' }}">
+    {% if s.status == 'aceita' and s.revertida %}<b>Recusa desfeita!</b> {{ s.prof_nome or 'O profissional' }} reconsiderou e confirmou seu atendimento de {{ s.data_preferencial|dataBR }} às {{ s.horario|horario }}.
+    {% elif s.status == 'aceita' %}<b>Atendimento confirmado:</b> {{ s.data_preferencial|dataBR }} às {{ s.horario|horario }} com {{ s.prof_nome }}.
+    {% else %}<b>Solicitação recusada:</b> {{ s.data_preferencial|dataBR }} às {{ s.horario|horario }}.{% if s.justificativa %} Motivo: {{ s.justificativa }}{% endif %}{% endif %}
+  </div>
+  {% endfor %}
+
+  {% if retornos %}
+  <section class="card minhas destaque-retorno">
+    <h3>{{ icon('repeat', 18) }} {{ 'Seu próximo retorno' if retornos|length == 1 else 'Seus próximos retornos' }}</h3>
+    <p class="sub">Marcado pelo profissional no seu último atendimento. Compareça ao Setor de Saúde no dia e horário indicados.</p>
+    {% include "_retornos_lista.html" %}
+  </section>
+  {% endif %}
+
   <section class="acessos">
     <a class="card acesso" href="{{ url_for('aluno_marcar') }}">
       <div class="acesso-topo"><span class="ico-caixa verde-bg">{{ icon('calendar', 20) }}</span>{{ icon('arrow', 18) }}</div>

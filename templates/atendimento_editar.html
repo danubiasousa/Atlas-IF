@@ -36,14 +36,15 @@
     {% if not odonto %}
     <section class="card passo">
       <h3>Anamnese</h3>
-      {% if enfermagem %}<p class="nota">Todos os campos são obrigatórios. Quando não houver, escreva “Nenhuma”.</p>{% endif %}
-      <div class="campo"><label for="historico">Histórico / Observações</label>
-        <textarea id="historico" name="historico" rows="3" maxlength="2000" {{ 'required' if enfermagem }}>{{ a.historico or '' }}</textarea></div>
+      {% if enfermagem %}<p class="nota">Alergias e medicamentos em uso são obrigatórios (escreva “Nenhuma” quando não houver). Os demais são opcionais.</p>{% endif %}
+      <div class="campo"><label for="historico">Histórico / Observações{% if not (enfermagem and 'historico' in anamnese_obrigatoria) %} <small>(opcional)</small>{% endif %}</label>
+        <textarea id="historico" name="historico" rows="3" maxlength="2000" {{ 'required' if enfermagem and 'historico' in anamnese_obrigatoria }}>{{ a.historico or '' }}</textarea></div>
       <div class="grid g2">
         {% for campo, rotulo, limite in [('alergias', 'Alergias conhecidas', 255), ('medicamentos_uso', 'Medicamentos em uso', 255),
                                          ('doencas', 'Doenças preexistentes', 255), ('encaminhado_por', 'Encaminhado por', 120)] %}
-        <div class="campo"><label for="{{ campo }}">{{ rotulo }}</label>
-          <input type="text" id="{{ campo }}" name="{{ campo }}" value="{{ a[campo] or '' }}" maxlength="{{ limite }}" {{ 'required' if enfermagem }}></div>
+        {% set obrig = enfermagem and campo in anamnese_obrigatoria %}
+        <div class="campo"><label for="{{ campo }}">{{ rotulo }}{% if not obrig %} <small>(opcional)</small>{% endif %}</label>
+          <input type="text" id="{{ campo }}" name="{{ campo }}" value="{{ a[campo] or '' }}" maxlength="{{ limite }}" {{ 'required' if obrig }}></div>
         {% endfor %}
       </div>
     </section>
@@ -85,7 +86,7 @@
   </form>
 
   <form method="post" action="{{ url_for('excluir_atendimento', atendimento_id=a.id) }}" class="card passo zona-excluir"
-        onsubmit='return confirm({{ ("Excluir o atendimento " ~ a.codigo ~ " de " ~ a.aluno_nome ~ "? Essa ação não pode ser desfeita.")|tojson }})'>{{ csrf_input() }}
+        data-confirmar-exclusao="{{ 'Excluir o atendimento ' ~ a.codigo ~ ' de ' ~ a.aluno_nome ~ '? Essa ação não pode ser desfeita.' }}">{{ csrf_input() }}
     <h3>Excluir atendimento</h3>
     <p class="nota">{% if odonto %}Apaga este atendimento e os procedimentos do odontograma registrados nele.{% else %}Apaga este atendimento.{% endif %} Essa ação não pode ser desfeita.</p>
     <div><button type="submit" class="btn-excluir">Excluir atendimento</button></div>

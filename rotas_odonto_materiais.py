@@ -104,7 +104,7 @@ def materiais():
         contagem[it["status"]] += 1
     categorias = sorted({i["categoria"] for i in itens if i["categoria"]} | set(CATEGORIAS))
     mostrados = [i for i in itens
-                 if (not q or q.lower() in f"{i['item']} {i['fornecedor'] or ''}".lower())
+                 if (not q or casa_palavras(f"{i['item']} {i['fornecedor'] or ''}", q))
                  and (not cat or i["categoria"] == cat) and (not status or i["status"] == status)]
     return render_template("materiais.html", itens=mostrados, total=len(itens), contagem=contagem,
                            categorias=categorias, q=q, cat=cat, status=status,
@@ -151,6 +151,9 @@ def excluir_material(item_id):
         item = bd.get(Estoque, item_id)
         if item is None:
             flash("Item não encontrado.", "erro")
+            return redirect(url_for("materiais"))
+        if not confirmou_exclusao():
+            flash("Exclusão cancelada: para confirmar, digite “excluir”.", "erro")
             return redirect(url_for("materiais"))
         nome = item.item
         bd.delete(item)

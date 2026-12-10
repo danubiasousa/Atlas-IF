@@ -23,6 +23,10 @@ def painel():
         cur.execute("SELECT * FROM solicitacoes WHERE status='pendente' AND profissional_id=%s ORDER BY criado_em DESC",
                     (session["user_id"],))
         solicitacoes = cur.fetchall()
+        cur.execute("SELECT * FROM solicitacoes WHERE status='recusada' AND profissional_id=%s "
+                    "AND (data_preferencial IS NULL OR data_preferencial >= CURDATE()) "
+                    "ORDER BY data_preferencial, horario LIMIT 10", (session["user_id"],))
+        recusadas = cur.fetchall()
         cur.execute("SELECT * FROM atendimentos ORDER BY data_hora DESC LIMIT 5")
         recentes = cur.fetchall()
         cur.execute("SELECT * FROM retornos WHERE status='pendente' ORDER BY data_hora LIMIT 5")
@@ -33,7 +37,8 @@ def painel():
 
     hoje = date.today()
     return render_template(
-        "painel.html", stats=stats, solicitacoes=solicitacoes, recentes=recentes,
+        "painel.html", stats=stats, solicitacoes=solicitacoes, recusadas=recusadas, recentes=recentes,
+        motivos_recusa=MOTIVOS_RECUSA,
         retornos=retornos, estoque=estoque,
         data_longa=f"{DIAS[hoje.weekday()]}, {hoje.day} de {MESES[hoje.month - 1]} de {hoje.year}",
         data_curta=f"{hoje.day:02d} de {MESES[hoje.month - 1][:3]}. de {hoje.year}",
@@ -50,6 +55,9 @@ PORTAL = {
                      "nota": "O atendimento odontológico é individual: cada horário atende um aluno.",
                      "profissionais": [("debora.castro@ifpi.edu.br", DIA_TODO), ("leonardo.rocha@ifpi.edu.br", DIA_TODO)]},
 }
+MOTIVOS_RECUSA = ["Horário indisponível", "Profissional em PGD (trabalho remoto) neste dia",
+                  "Profissional em férias, licença ou capacitação", "Agenda cheia neste horário",
+                  "Procure o setor presencialmente"]
 STATUS_SOLIC = {"pendente": ("Aguardando confirmação", "amarelo"), "aceita": ("Confirmado", "verde"),
                 "recusada": ("Recusado", "vermelho")}
 
@@ -116,13 +124,40 @@ def horarios_do_dia(cur, g, prof, dia):
 def aluno_painel():
     with get_db().cursor() as cur:
         solicitacoes = minhas_solicitacoes(cur, 5)
-    return render_template("aluno_painel.html", solicitacoes=solicitacoes, status_solic=STATUS_SOLIC)
+        proximos, _ = meus_retornos(cur)
+    novidades = [s for s in solicitacoes if s["respondido_em"] and s["respondido_em"] >= agora() - timedelta(days=3)]
+    return render_template("aluno_painel.html", solicitacoes=solicitacoes, status_solic=STATUS_SOLIC,
+                           retornos=proximos, novidades=novidades)
 
 
 def minhas_solicitacoes(cur, limite=20):
     cur.execute("SELECT s.*, u.nome AS prof_nome FROM solicitacoes s LEFT JOIN usuarios u ON u.id = s.profissional_id "
-                "WHERE s.aluno_id = %s ORDER BY s.criado_em DESC, s.id DESC LIMIT %s", (session["aluno_id"], limite))
-    return cur.fetchall()
+                "WHERE s.aluno_id = %s ORDER BY COALESCE(s.respondido_em, s.criado_em) DESC, s.id DESC LIMIT %s",
+                (session["aluno_id"], limite))
+    lista = cur.fetchall()
+    hoje = agora()
+    for s in lista:
+        s["passou"] = bool(s["data_preferencial"] and (s["data_preferencial"] < hoje.date() or (
+            s["data_preferencial"] == hoje.date() and (s["horario"] or "") < hoje.strftime("%H:%M"))))
+        s["atualizada"] = bool(s["respondido_em"] and s["respondido_em"] >= hoje - timedelta(days=3))
+    return lista
+
+
+def meus_retornos(cur):
+    cur.execute("SELECT r.*, u.nome AS prof_nome, u.cargo AS prof_cargo, a.codigo AS atend_codigo, a.queixa AS atend_queixa, "
+                "a.data_hora AS atend_data FROM retornos r LEFT JOIN usuarios u ON u.id = r.profissional_id "
+                "LEFT JOIN atendimentos a ON a.id = r.atendimento_id WHERE r.aluno_id = %s ORDER BY r.data_hora",
+                (session["aluno_id"],))
+    hoje = agora().date()
+    proximos, anteriores = [], []
+    for r in cur.fetchall():
+        dia = r["data_hora"].date()
+        r["quando_txt"] = {0: "Hoje", 1: "Amanhã"}.get((dia - hoje).days, DIAS[dia.weekday()].capitalize())
+        r["data_txt"] = f"{dia:%d/%m/%Y} às {r['data_hora'].hour}h{r['data_hora']:%M}"
+        r["motivo_txt"] = r["motivo"].removeprefix("Retorno – ")
+        (proximos if r["status"] == "pendente" and dia >= hoje else anteriores).append(r)
+    anteriores.reverse()
+    return proximos, anteriores
 
 
 @app.route("/aluno/api/horarios")
@@ -217,8 +252,13 @@ def aluno_atendimentos():
                     " ORDER BY a.data_hora DESC", args)
         registros = cur.fetchall()
         solicitacoes = minhas_solicitacoes(cur, 10)
+        proximos, anteriores = meus_retornos(cur)
+    por_atendimento = {r["atendimento_id"]: r for r in proximos + anteriores if r["atendimento_id"]}
+    for a in registros:
+        a["retorno"] = por_atendimento.get(a["id"])
     return render_template("aluno_atendimentos.html", registros=registros, solicitacoes=solicitacoes,
-                           status_solic=STATUS_SOLIC, tipo=tipo, data=data)
+                           status_solic=STATUS_SOLIC, tipo=tipo, data=data, retornos=proximos,
+                           retornos_anteriores=anteriores[:5])
 
 
 @app.route("/solicitacoes/<int:sid>/responder", methods=["POST"])
@@ -227,9 +267,44 @@ def responder_solicitacao(sid):
     acao = request.form.get("acao")
     if acao not in ("aceita", "recusada"):
         return redirect(url_for("painel"))
-    just = request.form.get("justificativa", "").strip()[:300] or None
+    just = " ".join(request.form.get("justificativa", "").split())[:300]
+    if acao == "recusada" and len(just) < 5:
+        flash("Para recusar, escreva a justificativa que o aluno vai ver.", "erro")
+        return redirect(url_for("painel"))
     with get_db().cursor() as cur:
-        cur.execute("UPDATE solicitacoes SET status = %s, justificativa = %s WHERE id = %s AND profissional_id = %s "
-                    "AND status = 'pendente'", (acao, just if acao == "recusada" else None, sid, session["user_id"]))
+        cur.execute("UPDATE solicitacoes SET status = %s, justificativa = %s, respondido_em = %s, revertida = 0 "
+                    "WHERE id = %s AND profissional_id = %s AND status = 'pendente'",
+                    (acao, just if acao == "recusada" else None, agora(), sid, session["user_id"]))
     flash("Solicitação confirmada." if acao == "aceita" else "Solicitação recusada; o aluno verá a justificativa.")
+    return redirect(url_for("painel"))
+
+
+@app.route("/solicitacoes/<int:sid>/reverter", methods=["POST"])
+@profissional_required
+def reverter_solicitacao(sid):
+    with get_db().cursor() as cur:
+        cur.execute("SELECT * FROM solicitacoes WHERE id = %s AND profissional_id = %s AND status = 'recusada'",
+                    (sid, session["user_id"]))
+        s = cur.fetchone()
+        if not s:
+            flash("Essa solicitação não está mais recusada.", "erro")
+            return redirect(url_for("painel"))
+        if s["data_preferencial"]:
+            hoje = agora()
+            if s["data_preferencial"] < hoje.date() or (s["data_preferencial"] == hoje.date()
+                                                        and (s["horario"] or "99:99") <= hoje.strftime("%H:%M")):
+                flash("O horário dessa solicitação já passou; não dá mais para aceitar.", "erro")
+                return redirect(url_for("painel"))
+            _, g, _ = achar_profissional(montar_grupos(cur), session["user_id"])
+            if g and not g["compartilhado"] and s["horario"]:
+                cur.execute("SELECT aluno_nome FROM solicitacoes WHERE profissional_id = %s AND data_preferencial = %s "
+                            "AND horario = %s AND status <> 'recusada' AND id <> %s LIMIT 1",
+                            (session["user_id"], s["data_preferencial"], s["horario"], sid))
+                outro = cur.fetchone()
+                if outro:
+                    flash(f"Esse horário já foi ocupado por {outro['aluno_nome']}. Combine outro horário com o aluno.", "erro")
+                    return redirect(url_for("painel"))
+        cur.execute("UPDATE solicitacoes SET status = 'aceita', revertida = 1, respondido_em = %s WHERE id = %s",
+                    (agora(), sid))
+    flash(f"Recusa desfeita: a solicitação de {s['aluno_nome']} agora está confirmada e o aluno vê o aviso no portal.", "ok")
     return redirect(url_for("painel"))

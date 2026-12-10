@@ -40,6 +40,10 @@
   }
   nasc.addEventListener('input', mostrarIdade);
   mostrarIdade();
+  function definirTurma(v) {
+    if (v && ![...turma.options].some(o => o.value === v)) turma.add(new Option(v, v));
+    turma.value = v;
+  }
   let timer;
   nome.addEventListener('input', () => {
     id.value = '';
@@ -47,7 +51,7 @@
     document.dispatchEvent(new Event('aluno-limpo'));
     clearTimeout(timer);
     const q = nome.value.trim();
-    if (q.length < 2) { lista.hidden = true; return; }
+    if (!q) { lista.hidden = true; return; }
     timer = setTimeout(async () => {
       try {
         const r = await fetch('/api/alunos?q=' + encodeURIComponent(q));
@@ -57,10 +61,10 @@
           const li = document.createElement('li');
           li.innerHTML = '<b></b><small></small>';
           li.firstChild.textContent = a.nome;
-          li.lastChild.textContent = `${a.matricula} · ${a.turma || ''}`;
+          li.lastChild.textContent = [a.matricula, a.turma, a.curso].filter(Boolean).join(' · ');
           li.onmousedown = e => {
             e.preventDefault();
-            nome.value = a.nome; id.value = a.id; mat.value = a.matricula; turma.value = a.turma || '';
+            nome.value = a.nome; id.value = a.id; mat.value = a.matricula; definirTurma(a.turma || '');
             nasc.value = a.data_nascimento || ''; nasc.readOnly = !!a.data_nascimento; mostrarIdade();
             document.getElementById('sexo').value = a.sexo || '';
             if (!a.data_nascimento) nasc.focus();
@@ -71,7 +75,7 @@
         });
         lista.hidden = !alunos.length;
       } catch (_) { lista.hidden = true; }
-    }, 200);
+    }, 120);
   });
   nome.addEventListener('blur', () => setTimeout(() => (lista.hidden = true), 120));
 
@@ -79,13 +83,70 @@
   const atualizarDecl = () => { if (decl) decl.classList.toggle('ativa', emAula.checked); };
   emAula.onchange = atualizarDecl; atualizarDecl();
 
-  const ret = document.getElementById('agendar_retorno'), blocoRet = document.getElementById('bloco-retorno'), retData = document.getElementById('retorno_data');
+  const ret = document.getElementById('agendar_retorno');
   if (ret) {
-    ret.onchange = () => { blocoRet.hidden = !ret.checked; retData.hidden = !ret.checked; retData.required = ret.checked; };
-    retData.hidden = true;
+    const bloco = document.getElementById('bloco-retorno'), dia = document.getElementById('retorno_dia');
+    const horaRet = document.getElementById('retorno_hora'), aviso = document.getElementById('aviso-retorno');
+    const btnProx = document.getElementById('retorno-proximo');
+    const amanha = () => {
+      const d = new Date(document.getElementById('data').value + 'T12:00');
+      d.setDate(d.getDate() + 1);
+      return `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}-${String(d.getDate()).padStart(2, '0')}`;
+    };
+    async function conferirDia() {
+      aviso.hidden = true; btnProx.hidden = true; dia.setCustomValidity('');
+      if (!dia.value) return;
+      dia.min = document.getElementById('data').value;
+      if (dia.value < dia.min) {
+        dia.setCustomValidity('O retorno precisa ser depois do atendimento.');
+        aviso.querySelector('span').textContent = 'O retorno precisa ser depois do atendimento.';
+        aviso.hidden = false; return;
+      }
+      try {
+        const j = await (await fetch('/api/calendario?data=' + dia.value)).json();
+        if (!j.bloqueado) return;
+        const msg = j.proximo ? `${fmtData(dia.value)}: ${j.bloqueado}. Quer marcar para o próximo dia útil?` : `${fmtData(dia.value)}: ${j.bloqueado}.`;
+        dia.setCustomValidity(j.bloqueado + (j.proximo ? `. Próximo dia útil: ${j.proximo_br}.` : ''));
+        aviso.querySelector('span').textContent = msg;
+        if (j.proximo) {
+          btnProx.textContent = `Ir para ${j.proximo_br}`;
+          btnProx.hidden = false;
+          btnProx.onclick = () => { dia.value = j.proximo; conferirDia(); horaRet.focus(); };
+        }
+        aviso.hidden = false;
+      } catch (_) { }
+    }
+    function conferirHorario() {
+      horaRet.setCustomValidity('');
+      if (!dia.value || !horaRet.value || dia.value !== document.getElementById('data').value) return;
+      const ini = document.getElementById('hora').value;
+      if (ini && horaRet.value <= ini) horaRet.setCustomValidity('Escolha um horário depois do atendimento.');
+    }
+    ret.onchange = () => {
+      bloco.hidden = !ret.checked;
+      dia.required = horaRet.required = ret.checked;
+      if (ret.checked && !dia.value) { dia.value = amanha(); conferirDia(); }
+      if (!ret.checked) { dia.setCustomValidity(''); horaRet.setCustomValidity(''); }
+    };
+    dia.addEventListener('change', conferirDia);
+    horaRet.addEventListener('change', conferirHorario);
+    dia.addEventListener('change', conferirHorario);
+  }
+
+  const checksProc = [...form.querySelectorAll('input[name="proc"][data-sinais]')];
+  checksProc.forEach(c => c.addEventListener('change', () => { c.dataset.manual = '1'; c.parentElement.querySelector('.auto-tag').hidden = true; }));
+  function marcarProcedimentos() {
+    const preenchidos = new Set([...form.querySelectorAll('[data-sinal]')].filter(el => el.value.trim() && el.checkValidity()).map(el => el.id));
+    checksProc.forEach(c => {
+      if (c.dataset.manual) return;
+      const lista = c.dataset.sinais === '*' ? [...preenchidos] : c.dataset.sinais.split(',').filter(x => preenchidos.has(x));
+      c.checked = lista.length > 0;
+      c.parentElement.querySelector('.auto-tag').hidden = !c.checked;
+    });
   }
 
   const resumo = () => {
+    marcarProcedimentos();
     document.getElementById('res-aluno').textContent = nome.value || '—';
     document.getElementById('res-turma').textContent = turma.value || '—';
     document.getElementById('res-nasc').textContent = fmtData(nasc.value) + (idade.textContent ? ' ' + idade.textContent.replace('·', '(') + ')' : '');
@@ -265,6 +326,7 @@
   }
 
   function classificarSinais() {
+    marcarProcedimentos();
     const avisos = [];
     form.querySelectorAll('[data-sinal]').forEach(el => {
       const caixa = el.closest('.com-unidade'), msg = document.getElementById('msg-' + el.id);
@@ -316,15 +378,167 @@
     el.setCustomValidity('');
   }));
 
-  const hora = document.getElementById('hora');
+  const hora = document.getElementById('hora'), tardio = form.dataset.modo === 'tardio';
+  const paraMin = v => { const [h, m] = v.split(':').map(Number); return h * 60 + m; };
+  const paraHora = n => `${String(Math.floor(n / 60)).padStart(2, '0')}:${String(n % 60).padStart(2, '0')}`;
+  const hojeISO = () => { const d = new Date(); return new Date(d - d.getTimezoneOffset() * 60000).toISOString().slice(0, 10); };
+  const agoraMin = () => { const d = new Date(); return d.getHours() * 60 + d.getMinutes(); };
   const conferirHora = () => {
-    const [h, m] = hora.value.split(':').map(Number);
-    const min = h * 60 + m;
-    const ok = !hora.value || (min >= 8 * 60 && min < 12 * 60) || (min >= 14 * 60 && min < 18 * 60);
-    hora.setCustomValidity(ok ? '' : 'Fora do expediente: o setor atende das 8h às 12h e das 14h às 18h.');
+    if (!hora.value) { hora.setCustomValidity(''); return; }
+    const min = paraMin(hora.value);
+    let msg = '';
+    if (!((min >= 8 * 60 && min < 12 * 60) || (min >= 14 * 60 && min < 18 * 60)))
+      msg = 'Fora do expediente: o setor atende das 8h às 12h e das 14h às 18h.';
+    else if (document.getElementById('data').value === hojeISO() && min > agoraMin() + 5)
+      msg = 'Essa hora ainda não chegou. Informe a hora em que o aluno foi atendido.';
+    hora.setCustomValidity(msg);
   };
   hora.addEventListener('input', conferirHora);
   conferirHora();
+
+  const horaFim = document.getElementById('hora_fim');
+  if (tardio && horaFim) {
+    const motivo = document.getElementById('motivo_tardio'), outro = document.getElementById('motivo_tardio_outro');
+    const info = document.getElementById('duracao-tardio');
+    const conferirFim = () => {
+      horaFim.setCustomValidity(''); info.textContent = 'A duração padrão de um atendimento é de 30 minutos.';
+      if (!hora.value || !horaFim.value) return;
+      const dur = paraMin(horaFim.value) - paraMin(hora.value);
+      if (dur <= 0) horaFim.setCustomValidity('O término precisa ser depois do início.');
+      else if (dur > 240) horaFim.setCustomValidity('O atendimento pode durar no máximo 4 horas.');
+      else if (document.getElementById('data').value === hojeISO() && paraMin(horaFim.value) > agoraMin())
+        horaFim.setCustomValidity('Esse horário de término ainda não chegou.');
+      else info.textContent = `Duração: ${dur} minutos.`;
+    };
+    hora.addEventListener('change', () => {
+      if (hora.value && (!horaFim.value || horaFim.dataset.auto)) {
+        horaFim.value = paraHora(Math.min(paraMin(hora.value) + 30, 23 * 60 + 59));
+        horaFim.dataset.auto = '1';
+      }
+      conferirHora(); conferirFim();
+    });
+    horaFim.addEventListener('input', () => { delete horaFim.dataset.auto; conferirFim(); });
+    document.getElementById('data').addEventListener('change', () => { conferirHora(); conferirFim(); });
+    motivo.addEventListener('change', () => {
+      const ehOutro = motivo.value === 'Outro';
+      document.getElementById('campo-motivo-outro').hidden = !ehOutro;
+      outro.required = ehOutro;
+    });
+  }
+
+  const CHAVE_RASCUNHO = 'atlas_rascunho_atendimento', CHAVE_ENVIO = 'atlas_ultimo_envio', CHAVE_PENDENTES = 'atlas_pendentes';
+  const ler = (area, chave) => { try { return JSON.parse(area.getItem(chave) || 'null'); } catch (_) { return null; } };
+  const gravar = (area, chave, v) => { try { area.setItem(chave, JSON.stringify(v)); } catch (_) { } };
+  const apagar = (area, chave) => { try { area.removeItem(chave); } catch (_) { } };
+  const campos = () => [...new FormData(form).entries()].filter(([k]) => k !== 'csrf_token');
+
+  function preencher(lista) {
+    const valores = {};
+    lista.forEach(([k, v]) => (valores[k] = valores[k] || []).push(v));
+    form.querySelectorAll('input[name], textarea[name], select[name]').forEach(el => {
+      if (['csrf_token', 'modo'].includes(el.name)) return;
+      const v = valores[el.name];
+      if (el.type === 'checkbox' || el.type === 'radio') {
+        el.checked = !!v && v.includes(el.value);
+        if (el.name === 'proc' && el.dataset.sinais) { el.dataset.manual = '1'; }
+      } else if (el.tagName === 'SELECT' && v) {
+        if (![...el.options].some(o => o.value === v[0])) el.add(new Option(v[0], v[0]));
+        el.value = v[0];
+      } else if (v && !el.readOnly) {
+        el.value = v[0];
+      } else if (v && el.id === 'data_nascimento') {
+        el.value = v[0];
+      }
+    });
+    nasc.readOnly = !!(id.value && nasc.value);
+    mostrarIdade();
+    form.querySelectorAll('[data-sinal]').forEach(conferirSinal);
+    ['em_aula', 'agendar_retorno', 'motivo_tardio'].forEach(i => { const el = document.getElementById(i); if (el) el.dispatchEvent(new Event('change')); });
+    ['retorno_dia', 'hora_fim'].forEach(i => { const el = document.getElementById(i); if (el && el.value) el.dispatchEvent(new Event(i === 'hora_fim' ? 'input' : 'change')); });
+    if (horaFim && horaFim.value) delete horaFim.dataset.auto;
+    conferirHora(); classificarSinais();
+    checksProc.forEach(c => { c.parentElement.querySelector('.auto-tag').hidden = true; });
+    if (valores.odonto) {
+      try { document.dispatchEvent(new CustomEvent('odonto-restaurar', { detail: JSON.parse(valores.odonto[0] || '[]') })); } catch (_) { }
+    }
+  }
+
+  let salvarTimer;
+  const salvarRascunho = () => {
+    clearTimeout(salvarTimer);
+    salvarTimer = setTimeout(() => {
+      if (!nome.value.trim() && !document.getElementById('queixa').value.trim()) return;
+      gravar(localStorage, CHAVE_RASCUNHO, { modo: form.dataset.modo, salvo: Date.now(), campos: campos() });
+    }, 400);
+  };
+  form.addEventListener('input', salvarRascunho);
+  form.addEventListener('change', salvarRascunho);
+  document.getElementById('od-salvar')?.addEventListener('click', () => setTimeout(salvarRascunho, 0));
+
+  const avisoOff = document.getElementById('aviso-offline');
+  async function servidorNoAr() {
+    if (!navigator.onLine) return 'Sem internet';
+    const ctrl = new AbortController(), t = setTimeout(() => ctrl.abort(), 5000);
+    try {
+      const r = await fetch('/api/ping', { cache: 'no-store', signal: ctrl.signal });
+      const j = await r.json();
+      return j.ok ? null : (j.sessao === false ? 'Sessão expirada' : 'Sistema fora do ar');
+    } catch (e) {
+      return navigator.onLine ? 'Sistema fora do ar' : 'Sem internet';
+    } finally { clearTimeout(t); }
+  }
+
+  let enviando = false;
+  form.addEventListener('submit', async e => {
+    if (enviando) return;
+    e.preventDefault();
+    fim.disabled = true;
+    const problema = await servidorNoAr();
+    const lista = campos();
+    if (problema) {
+      const pendentes = ler(localStorage, CHAVE_PENDENTES) || [];
+      const inicio = hora.value, clicado = paraMin(new Date().toTimeString().slice(0, 5));
+      const terminoInformado = horaFim && horaFim.value;
+      const termino = terminoInformado || paraHora(Math.min(Math.max(clicado, paraMin(inicio) + 30), 23 * 60 + 59));
+      const ajuste = { modo: 'tardio', hora_fim: termino };
+      if (problema === 'Sessão expirada') Object.assign(ajuste, { motivo_tardio: 'Outro', motivo_tardio_outro: 'Sessão expirada ao finalizar' });
+      else if (!tardio) ajuste.motivo_tardio = problema;
+      const final = lista.filter(([k]) => !(k in ajuste)).concat(Object.entries(ajuste));
+      if (!final.some(([k]) => k === 'motivo_tardio')) final.push(['motivo_tardio', problema]);
+      pendentes.push({ id: Date.now(), criado: new Date().toISOString(), aluno: nome.value, data: document.getElementById('data').value,
+                       hora: inicio, campos: final });
+      gravar(localStorage, CHAVE_PENDENTES, pendentes);
+      apagar(localStorage, CHAVE_RASCUNHO);
+      avisoOff.textContent = (problema === 'Sessão expirada' ? 'Sua sessão expirou (entre no sistema de novo)' : problema) + `: o atendimento de ${nome.value} ficou guardado neste computador, com o horário real (${inicio}). ` +
+        'Quando a conexão voltar, aparece um aviso no topo das telas do sistema com o botão “Enviar agora”. Não feche o navegador em modo anônimo.';
+      avisoOff.hidden = false;
+      fim.disabled = false;
+      window.scrollTo({ top: 0, behavior: 'smooth' });
+      return;
+    }
+    gravar(sessionStorage, CHAVE_ENVIO, { salvo: Date.now(), campos: lista });
+    apagar(localStorage, CHAVE_RASCUNHO);
+    enviando = true;
+    form.submit();
+  });
+
+  const houveErro = !!document.querySelector('.conteudo > .flash.erro:not([id])');
+  const ultimo = ler(sessionStorage, CHAVE_ENVIO);
+  apagar(sessionStorage, CHAVE_ENVIO);
+  const rascunho = ler(localStorage, CHAVE_RASCUNHO);
+  const preAluno = !!id.value;
+  if (houveErro && ultimo && Date.now() - ultimo.salvo < 10 * 60000) {
+    document.addEventListener('DOMContentLoaded', () => { preencher(ultimo.campos); gravar(localStorage, CHAVE_RASCUNHO, { modo: form.dataset.modo, salvo: Date.now(), campos: ultimo.campos }); });
+  } else if (rascunho && rascunho.modo === form.dataset.modo && !preAluno && Date.now() - rascunho.salvo < 3 * 86400000) {
+    const caixa = document.getElementById('aviso-rascunho');
+    const aluno = (rascunho.campos.find(([k]) => k === 'aluno_nome') || [])[1] || 'aluno sem nome';
+    const quando = new Date(rascunho.salvo);
+    document.getElementById('aviso-rascunho-texto').textContent =
+      `Há um atendimento não finalizado de ${aluno}, salvo em ${quando.toLocaleDateString('pt-BR')} às ${quando.toLocaleTimeString('pt-BR', { hour: '2-digit', minute: '2-digit' })}.`;
+    caixa.hidden = false;
+    document.getElementById('rascunho-recuperar').onclick = () => { preencher(rascunho.campos); caixa.hidden = true; };
+    document.getElementById('rascunho-descartar').onclick = () => { apagar(localStorage, CHAVE_RASCUNHO); caixa.hidden = true; };
+  }
 
   mostrar(0);
 })();

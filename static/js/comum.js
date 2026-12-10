@@ -1,6 +1,13 @@
 (() => {
   const $ = id => document.getElementById(id);
 
+  document.addEventListener('input', e => {
+    const el = e.target;
+    if (el.name !== 'temperatura' || !(e.inputType || '').startsWith('insert')) return;
+    const v = el.value.trim();
+    if (/^\d{3}$/.test(v)) el.value = `${v.slice(0, 2)},${v[2]}`;
+  }, true);
+
   const modalEx = $('modal-excluir');
   if (modalEx) {
     const campo = $('excluir-digitado'), btn = $('excluir-confirmar'), texto = $('excluir-texto');

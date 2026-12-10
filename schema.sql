@@ -96,6 +96,9 @@ CREATE TABLE IF NOT EXISTS atendimentos (
     finalizado_em    DATETIME     NULL,
     altura           VARCHAR(20)  NULL,
     imc              VARCHAR(60)  NULL,
+    registro_tardio  TINYINT(1)   NOT NULL DEFAULT 0,
+    registrado_em    DATETIME     NULL,
+    motivo_tardio    VARCHAR(120) NULL,
     INDEX idx_data (data_hora)
 ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;
 
@@ -106,7 +109,11 @@ CREATE TABLE IF NOT EXISTS retornos (
     motivo      VARCHAR(160) NOT NULL,
     data_hora   DATETIME     NOT NULL,
     urgente     TINYINT(1)   NOT NULL DEFAULT 0,
-    status      ENUM('pendente','concluido') NOT NULL DEFAULT 'pendente'
+    status      ENUM('pendente','concluido') NOT NULL DEFAULT 'pendente',
+    aluno_id        INT UNSIGNED NULL,
+    profissional_id INT UNSIGNED NULL,
+    atendimento_id  INT UNSIGNED NULL,
+    criado_em       DATETIME     NULL
 ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;
 
 
@@ -134,7 +141,9 @@ CREATE TABLE IF NOT EXISTS solicitacoes (
     data_preferencial DATE         NULL,
     horario           VARCHAR(5)   NULL,
     em_aula           TINYINT(1)   NOT NULL DEFAULT 0,
-    justificativa     VARCHAR(300) NULL
+    justificativa     VARCHAR(300) NULL,
+    respondido_em     DATETIME     NULL,
+    revertida         TINYINT(1)   NOT NULL DEFAULT 0
 ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;
 
 

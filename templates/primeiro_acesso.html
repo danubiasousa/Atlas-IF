@@ -31,6 +31,7 @@
                  inputmode="tel" required data-telefone>
 
           <button type="submit">Salvar e entrar</button>
+          <button type="submit" name="acao" value="depois" class="btn-depois" formnovalidate>{{ 'Trocar depois' if troca else 'Fazer depois' }}</button>
         </form>
         <a class="link-esqueci centro" href="{{ url_for('sair') }}">Cancelar e voltar ao login</a>
 {% endblock %}

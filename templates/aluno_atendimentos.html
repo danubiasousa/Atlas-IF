@@ -8,6 +8,23 @@
   <p>{{ registros|length }} {{ 'registro vinculado' if registros|length == 1 else 'registros vinculados' }} à sua matrícula</p>
 </div></div>
 
+{% if retornos or retornos_anteriores %}
+<section class="card minhas destaque-retorno">
+  <h3>{{ icon('repeat', 18) }} Retornos</h3>
+  {% if retornos %}
+  <p class="sub">Retornos marcados para você. Compareça ao Setor de Saúde no dia e horário indicados.</p>
+  {% include "_retornos_lista.html" %}
+  {% else %}
+  <p class="sub">Você não tem retorno marcado no momento.</p>
+  {% endif %}
+  {% if retornos_anteriores %}
+  <details class="retornos-anteriores"><summary>Retornos anteriores ({{ retornos_anteriores|length }})</summary>
+    {% with retornos = retornos_anteriores %}{% include "_retornos_lista.html" %}{% endwith %}
+  </details>
+  {% endif %}
+</section>
+{% endif %}
+
 {% if solicitacoes %}
 <section class="card minhas">
   <h3>Solicitações de agendamento</h3>
@@ -30,14 +47,16 @@
     <span class="avatar">{{ r.aluno_nome|iniciais }}</span>
     <div class="grow"><strong>{{ r.aluno_nome }}</strong><small>{{ r.queixa }}</small></div>
     <div class="tags">
-      <span class="tag {{ r.tipo|lower }}">{{ r.tipo }}</span>
-      {% if r.status != r.tipo and not (r.tipo == 'Encaminhamento' and r.status == 'Encaminhado') %}<span class="badge {{ {'Concluído':'verde','Retorno':'amarelo','Encaminhado':'azul'}[r.status] }}">{{ r.status }}</span>{% endif %}
+      <span class="tag {{ 'atendimento' if r.tipo == 'Retorno' else r.tipo|lower }}">{{ 'Atendimento' if r.tipo == 'Retorno' else r.tipo }}</span>
+      {% if r.retorno %}<span class="tag retorno">Retorno {{ r.retorno.data_hora.strftime('%d/%m') }} às {{ r.retorno.data_hora.hour }}h{{ r.retorno.data_hora.strftime('%M') }}</span>{% endif %}
+      {% if r.tipo != 'Retorno' and r.status != r.tipo and not (r.tipo == 'Encaminhamento' and r.status == 'Encaminhado') %}<span class="badge {{ {'Concluído':'verde','Retorno':'amarelo','Encaminhado':'azul'}[r.status] }}">{{ r.status }}</span>{% endif %}
     </div>
     <span class="mono data-hist">{{ r.data_hora|datahora }}</span>
     {{ icon('chevron', 16) }}
   </summary>
   <div class="detalhes">
     <p><span>Código</span><b class="mono">{{ r.codigo }}</b></p>
+    {% if r.retorno %}<p><span>Retorno marcado</span><b>{{ r.retorno.quando_txt }}, {{ r.retorno.data_txt }}{% if r.retorno.status == 'concluido' %} · realizado{% endif %}</b></p>{% endif %}
     <p><span>Profissional</span><b>{{ r.prof_nome or '—' }}{% if r.prof_cargo %} – {{ r.prof_cargo }}{% endif %}</b></p>
     {% for rotulo, v in [('Procedimentos', r.procedimentos), ('Medicamentos administrados', r.medicamentos_adm), ('Encaminhado por', r.encaminhado_por), ('Orientações', r.orientacoes)] %}
       {% if v %}<p><span>{{ rotulo }}</span><b>{{ v }}</b></p>{% endif %}

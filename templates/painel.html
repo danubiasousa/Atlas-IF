@@ -22,17 +22,35 @@
       <div class="grow"><strong>{{ s.aluno_nome }}</strong>
         <small>{% if s.tipo %}{{ s.tipo }}{% endif %}{% if s.data_preferencial %} · {{ s.data_preferencial|dataBR }} às {{ s.horario|horario }}{% endif %}</small>
         <small>{{ s.motivo }}{% if s.em_aula %} · <b>em horário de aula</b>{% endif %}</small></div>
-      <form class="resp-acoes" method="post" action="{{ url_for('responder_solicitacao', sid=s.id) }}">{{ csrf_input() }}
-        <input type="hidden" name="justificativa">
-        <button type="submit" name="acao" value="recusada" class="btn-sec peq"
-          onclick="const j = prompt('Justificativa para o aluno (opcional):'); if (j === null) return false; this.form.justificativa.value = j;">Recusar</button>
-        <button type="submit" name="acao" value="aceita" class="btn-primario peq">Aceitar</button>
-      </form></div>
+      <div class="resp-acoes">
+        <button type="button" class="btn-sec peq btn-recusar" data-url="{{ url_for('responder_solicitacao', sid=s.id) }}"
+          data-aluno="{{ s.aluno_nome }}" data-quando="{% if s.data_preferencial %}{{ s.data_preferencial|dataBR }} às {{ s.horario|horario }}{% endif %}">Recusar</button>
+        <form method="post" action="{{ url_for('responder_solicitacao', sid=s.id) }}">{{ csrf_input() }}
+          <button type="submit" name="acao" value="aceita" class="btn-primario peq">Aceitar</button></form>
+      </div></div>
     {% endfor %}
   {% else %}
     <p class="vazio">Nenhuma solicitação direcionada a você.</p>
   {% endif %}
 </section>
+
+{% if recusadas %}
+<section class="card">
+  <div class="card-head">
+    <div><h3>Solicitações recusadas</h3><p>Mudou de ideia (troca do dia de PGD, agenda liberada)? Desfaça a recusa e o aluno verá o agendamento como confirmado.</p></div>
+    <span class="badge vermelho">{{ recusadas|length }} recusada{{ 's' if recusadas|length != 1 }}</span>
+  </div>
+  {% for s in recusadas %}
+  <div class="linha"><span class="avatar">{{ s.aluno_nome|iniciais }}</span>
+    <div class="grow"><strong>{{ s.aluno_nome }}</strong>
+      <small>{% if s.tipo %}{{ s.tipo }}{% endif %}{% if s.data_preferencial %} · {{ s.data_preferencial|dataBR }} às {{ s.horario|horario }}{% endif %}</small>
+      {% if s.justificativa %}<small>Justificativa: {{ s.justificativa }}</small>{% endif %}</div>
+    <form method="post" action="{{ url_for('reverter_solicitacao', sid=s.id) }}">{{ csrf_input() }}
+      <button type="submit" class="btn-sec peq btn-reverter">{{ icon('undo', 14) }}Desfazer recusa e aceitar</button></form>
+  </div>
+  {% endfor %}
+</section>
+{% endif %}
 
 <section class="stats">
   <article class="card stat">
@@ -92,4 +110,43 @@
     </section>
   </div>
 </div>
+<dialog id="modal-recusa" class="modal">
+  <form method="post" id="form-recusa" autocomplete="off">{{ csrf_input() }}
+    <input type="hidden" name="acao" value="recusada">
+    <header><h3>Recusar solicitação</h3><button type="button" class="fechar" aria-label="Fechar">×</button></header>
+    <div class="modal-corpo">
+      <p class="resumo-recusa" id="recusa-resumo"></p>
+      <div class="campo"><label>Motivos frequentes</label>
+        <div class="chips-motivo">{% for m in motivos_recusa %}<button type="button" class="chip-motivo">{{ m }}</button>{% endfor %}</div></div>
+      <div class="campo"><label for="recusa-just">Justificativa para o aluno</label>
+        <textarea id="recusa-just" name="justificativa" rows="4" required minlength="5" maxlength="300" placeholder="Explique ao aluno por que o pedido foi recusado e, se puder, sugira outro dia ou horário."></textarea>
+        <small class="contador" id="recusa-cont">0/300</small></div>
+      <p class="nota">O aluno vê essa justificativa em “Meus atendimentos”. Se mudar de ideia depois, dá para desfazer a recusa aqui no painel.</p>
+    </div>
+    <footer>
+      <button type="button" class="btn-sec fechar">Cancelar</button>
+      <button type="submit" class="btn-excluir-forte">Recusar solicitação</button>
+    </footer>
+  </form>
+</dialog>
+<script>
+  (() => {
+    const m = document.getElementById('modal-recusa'), f = document.getElementById('form-recusa');
+    const txt = document.getElementById('recusa-just'), cont = document.getElementById('recusa-cont');
+    const contar = () => (cont.textContent = `${txt.value.length}/300`);
+    document.querySelectorAll('.btn-recusar').forEach(b => (b.onclick = () => {
+      f.reset(); f.action = b.dataset.url;
+      document.getElementById('recusa-resumo').textContent = `${b.dataset.aluno}${b.dataset.quando ? ' · ' + b.dataset.quando : ''}`;
+      contar(); m.showModal(); setTimeout(() => txt.focus(), 30);
+    }));
+    document.querySelectorAll('.chip-motivo').forEach(c => (c.onclick = () => {
+      const atual = txt.value.trim();
+      txt.value = atual ? `${atual.replace(/[.;]$/, '')}. ${c.textContent}` : c.textContent;
+      txt.value = txt.value.slice(0, 300); contar(); txt.focus();
+    }));
+    txt.addEventListener('input', contar);
+    m.querySelectorAll('.fechar').forEach(b => (b.onclick = () => m.close()));
+    m.addEventListener('click', e => { if (e.target === m) m.close(); });
+  })();
+</script>
 {% endblock %}

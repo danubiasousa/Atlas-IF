@@ -1,14 +1,21 @@
 <div class="solic-lista">
 {% for s in solicitacoes %}
   {% set st = status_solic[s.status] %}
-  <div class="solic">
+  <div class="solic {{ 'solic-nova' if s.atualizada }}">
     <div class="grow">
-      <strong>{{ s.tipo or 'Atendimento' }}</strong>
+      <strong>{{ s.tipo or 'Atendimento' }}{% if s.atualizada %} <span class="selo-novo">atualizado</span>{% endif %}</strong>
       <small>{% if s.data_preferencial %}{{ s.data_preferencial|dataBR }} às {{ s.horario|horario }}{% endif %}{% if s.prof_nome %} · {{ s.prof_nome }}{% endif %}</small>
       <small class="motivo">{{ s.motivo }}</small>
-      {% if s.status == 'recusada' and s.justificativa %}<small class="just">Justificativa: {{ s.justificativa }}</small>{% endif %}
+      {% if s.status == 'aceita' and s.revertida %}
+        <small class="revertida">{{ s.prof_nome|primeiro_nome or 'O profissional' }} desfez a recusa{% if s.respondido_em %} em {{ s.respondido_em|datahora }}{% endif %}: o atendimento está <b>confirmado</b>{% if not s.passou %}, compareça no horário marcado{% endif %}.{% if s.justificativa %} (Antes tinha sido recusado: “{{ s.justificativa }}”.){% endif %}</small>
+      {% elif s.status == 'aceita' and not s.passou %}
+        <small class="confirmada">Confirmado{% if s.respondido_em %} em {{ s.respondido_em|datahora }}{% endif %}. Compareça ao Setor de Saúde no horário marcado.</small>
+      {% elif s.status == 'recusada' %}
+        {% if s.justificativa %}<small class="just">Justificativa: {{ s.justificativa }}</small>{% endif %}
+        {% if not s.passou %}<small class="dica-recusa">Se o profissional reconsiderar, este pedido muda para “Confirmado” aqui. Você também pode <a href="{{ url_for('aluno_marcar') }}">marcar outro horário</a>.</small>{% endif %}
+      {% endif %}
     </div>
-    <span class="badge {{ st[1] }}">{{ st[0] }}</span>
+    <span class="badge {{ 'cinza' if s.passou and s.status != 'recusada' else st[1] }}">{{ 'Data passada' if s.passou and s.status == 'pendente' else st[0] }}</span>
   </div>
 {% endfor %}
 </div>

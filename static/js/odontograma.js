@@ -11,7 +11,7 @@
   const DENTE_SVG = '<svg viewBox="0 0 24 34" width="22" height="32" aria-hidden="true"><path d="M5 4C5 2 8 1.5 10 2.2c1.2.4 2.8.4 4 0C16 1.5 19 2 19 4c0 4-1.5 6.5-2 11-.4 5-1 16-3 16-1.4 0-1.4-7-2-7s-.6 7-2 7c-2 0-2.6-11-3-16C6.5 10.5 5 8 5 4Z"/></svg>';
   const CLASSE_SIT = { 'Concluído': 'verde', 'Planejado': 'amarelo', 'Em andamento': 'azul' };
 
-  let registros = [], sel = null, editando = null, faces = new Set();
+  let registros = [], sel = null, editando = null, faces = new Set(), restaurar = [];
   const dataBase = () => $('data').value;
   const fmt = iso => iso.split('-').reverse().join('/');
 
@@ -124,16 +124,30 @@
   };
   $('od-cancelar').onclick = () => { limpar(); if (sel !== null) ir(sel); };
 
+  function mesclar() {
+    restaurar.forEach(r => {
+      const existente = r.id && registros.find(x => String(x.id) === String(r.id));
+      if (existente) Object.assign(existente, r, { sujo: true });
+      else if (!r.id) registros.push({ ...r, id: null, novo: true });
+    });
+    sincronizar();
+  }
+
   async function carregar(id) {
     registros = []; sincronizar(); marcas(); historico();
     try {
       const r = await fetch(`/api/alunos/${id}/odonto`);
       registros = (await r.json()).map(x => ({ ...x, faces: x.faces ? x.faces.split(', ') : [] }));
     } catch (_) { registros = []; }
-    marcas(); historico();
+    mesclar(); marcas(); historico();
   }
   document.addEventListener('aluno-selecionado', e => carregar(e.detail.id));
-  document.addEventListener('aluno-limpo', () => { registros = registros.filter(r => r.novo); marcas(); historico(); });
+  document.addEventListener('aluno-limpo', () => { restaurar = []; registros = registros.filter(r => r.novo); marcas(); historico(); });
+  document.addEventListener('odonto-restaurar', e => {
+    restaurar = (e.detail || []).map(r => ({ ...r, faces: Array.isArray(r.faces) ? r.faces : [] }));
+    if ($('aluno_id').value) carregar($('aluno_id').value);
+    else { mesclar(); marcas(); historico(); }
+  });
 
   historico();
   if ($('aluno_id').value) carregar($('aluno_id').value);

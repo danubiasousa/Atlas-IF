@@ -5,18 +5,19 @@
 {% block conteudo %}
 <div class="page-head"><div>
   <h1>Histórico de Atendimentos</h1>
-  <p>{{ registros|length }} {{ 'registro encontrado' if registros|length == 1 else 'registros encontrados' }}</p>
+  <p data-contagem="historico">{{ registros|length }} {{ 'registro encontrado' if registros|length == 1 else 'registros encontrados' }}</p>
 </div></div>
 
 <form class="card filtros" method="get" action="{{ url_for('historico') }}">
   <input type="hidden" name="tipo" value="{{ tipo }}">
-  <div class="busca-hist">{{ icon('search', 16) }}<input type="search" name="q" value="{{ q }}" placeholder="Buscar por aluno..."></div>
+  <div class="busca-hist">{{ icon('search', 16) }}<input type="search" name="q" value="{{ q }}" placeholder="Buscar por aluno..." data-busca="alunos" autocomplete="off"></div>
   {% for rotulo, valor in [('Todos', ''), ('Atendimento', 'Atendimento'), ('Retorno', 'Retorno'), ('Encaminhamento', 'Encaminhamento')] %}
     <a class="chip {{ 'ativo' if tipo == valor }}" href="{{ url_for('historico', tipo=valor or None, q=q or None, data=data or None) }}">{{ rotulo }}</a>
   {% endfor %}
   <input type="date" name="data" value="{{ data }}" onchange="this.form.submit()">
 </form>
 
+<div data-resultados="historico">
 {% for r in registros %}
 <details class="card hist">
   <summary>
@@ -24,7 +25,8 @@
     <div class="grow"><strong>{{ r.aluno_nome }}</strong><small>{{ r.queixa }}</small></div>
     <div class="tags">
       <span class="tag {{ r.tipo|lower }}">{{ r.tipo }}</span>
-      <span class="badge {{ {'Concluído':'verde','Retorno':'amarelo','Encaminhado':'azul'}[r.status] }}">{{ r.status }}</span>
+      {% if r.registro_tardio %}<span class="tag tardio" title="Registro posterior – {{ r.motivo_tardio or '' }}">{{ icon('clock', 12) }}Posterior</span>{% endif %}
+      {% if r.status != r.tipo and not (r.tipo == 'Encaminhamento' and r.status == 'Encaminhado') %}<span class="badge {{ {'Concluído':'verde','Retorno':'amarelo','Encaminhado':'azul'}[r.status] }}">{{ r.status }}</span>{% endif %}
     </div>
     <span class="mono data-hist">{{ r.data_hora|datahora }}</span>
     {{ icon('chevron', 16) }}
@@ -32,6 +34,7 @@
   <div class="detalhes">
     <p><span>Código</span><b class="mono">{{ r.codigo }}</b></p>
     <p><span>Matrícula / Turma</span><b class="mono">{{ r.matricula or '—' }} · {{ r.turma or '—' }}</b></p>
+    {% if r.registro_tardio %}<p><span>Registro posterior</span><b>{{ r.motivo_tardio or '—' }}{% if r.registrado_em %} · lançado em {{ r.registrado_em|datahora }}{% endif %}</b></p>{% endif %}
     <p><span>Profissional</span><b>{{ r.prof_nome or '—' }}{% if r.prof_cargo %} – {{ r.prof_cargo }}{% endif %}</b></p>
     <p><span>Veio em horário de aula</span><b>{{ 'Sim' if r.em_aula else 'Não' }}
       {% if r.em_aula %}<a class="link-decl" href="{{ url_for('declaracao', atendimento_id=r.id) }}" target="_blank">{{ icon('file', 14) }} Declaração de comparecimento</a>{% endif %}</b></p>
@@ -47,7 +50,7 @@
     <div class="acoes-hist">
       <a class="btn-sec peq" href="{{ url_for('editar_atendimento', atendimento_id=r.id) }}">Editar</a>
       <form method="post" action="{{ url_for('excluir_atendimento', atendimento_id=r.id) }}"
-            onsubmit='return confirm({{ ("Excluir o atendimento " ~ r.codigo ~ " de " ~ r.aluno_nome ~ "? Essa ação não pode ser desfeita.")|tojson }})'>{{ csrf_input() }}
+            data-confirmar-exclusao="{{ 'Excluir o atendimento ' ~ r.codigo ~ ' de ' ~ r.aluno_nome ~ '? Essa ação não pode ser desfeita.' }}">{{ csrf_input() }}
         <button type="submit" class="btn-excluir peq">Excluir</button></form>
     </div>
     {% endif %}
@@ -56,4 +59,5 @@
 {% else %}
 <div class="card"><p class="vazio">Nenhum atendimento encontrado.</p></div>
 {% endfor %}
+</div>
 {% endblock %}

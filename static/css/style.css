@@ -169,4 +169,5 @@ form > button[type=submit]:disabled { opacity: .5; cursor: not-allowed; }
 .sugestoes li b { color: var(--texto); font-weight: 700; }
 .sugestoes li span { color: var(--texto); overflow: hidden; text-overflow: ellipsis; }
 .sugestoes li small { margin-left: auto; padding-left: 10px; font-size: 11.5px; color: #9ca3af; }
-.sugestoes li:hover, .sugestoes li.ativo { background: #ecfdf5; }
+.sugestoes li:hover, .sugestoes li.ativo { background: #ecfdf5; }.btn-depois { margin-top: 8px; color: #0b6b43 !important; background: #fff !important; border: 1px solid #b7dcc8 !important; box-shadow: none !important; }
+.btn-depois:hover { background: #f0faf5 !important; filter: none; }

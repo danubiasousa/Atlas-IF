@@ -1,3 +1,4 @@
+import unicodedata
 import hmac
 import json
 import re
@@ -22,7 +23,7 @@ from seguranca import (DOMINIO, REGRAS_SENHA, ESPECIAIS, SENHA_PADRAO_SERVIDOR, 
                        gerar_codigo, enviar_codigo)
 
 BASE = Path(__file__).parent
-VERSAO = "v2.6.0"
+VERSAO = "v2.7.0"
 LIMITE_CRITICO = 0.5  
 
 DB_CONFIG = {
@@ -35,6 +36,15 @@ DB_CONFIG = {
     "autocommit": True,
 }
 DB_NAME = os.getenv("DB_NAME", "atlas_if")
+
+CURSOS = ["Técnico em Informática para Internet", "Técnico em Administração", "Técnico em Agropecuária",
+          "Técnico em Mineração"]
+SIGLAS_CURSO = {"Técnico em Informática para Internet": "INFO", "Técnico em Administração": "ADM",
+                "Técnico em Agropecuária": "AGRO", "Técnico em Mineração": "MIN"}
+TURMAS = ["1º ano", "2º ano", "3º ano"]
+USUARIO_TESTE = "teste@ifpi.edu.br"
+MATRICULA_TESTE = "2025120IIPI9999"
+NASCIMENTO_TESTE = date(2009, 1, 1)
 
 CATEGORIAS = ["Antisséptico", "Curativo", "Descartável", "Equipamento", "EPI", "Medicamento"]
 
@@ -59,6 +69,16 @@ except Exception:
     TZ = timezone(timedelta(hours=-3))
 
 
+def ip_da_rede():
+    import socket
+    try:
+        with socket.socket(socket.AF_INET, socket.SOCK_DGRAM) as s:
+            s.connect(("10.255.255.255", 1))
+            return s.getsockname()[0]
+    except OSError:
+        return None
+
+
 def agora():
     return datetime.now(TZ).replace(tzinfo=None)
 
@@ -74,14 +94,50 @@ def no_expediente(h):
 DURACAO_PADRAO = timedelta(minutes=30)
 
 
-def horario_final(inicio, fim=None):
-    faixa = next((f for i, f in EXPEDIENTE if i <= inicio.time() < f), None)
-    if faixa is None:
-        return inicio
-    limite = datetime.combine(inicio.date(), faixa)
-    if fim and inicio <= fim <= limite:
+def horario_final(inicio, fim=None, informado=False):
+    if informado and fim and inicio < fim <= inicio + timedelta(hours=4):
         return fim
-    return min(inicio + DURACAO_PADRAO, limite)
+    return inicio + DURACAO_PADRAO
+
+
+def proximo_horario_expediente(dt):
+    for ini, fim in EXPEDIENTE:
+        if dt.time() < ini:
+            return datetime.combine(dt.date(), ini)
+        if ini <= dt.time() < fim:
+            return dt
+    return None
+
+
+def escapar_like(t):
+    return t.replace("\\", "\\\\").replace("%", "\\%").replace("_", "\\_")
+
+
+def sem_acento(t):
+    return "".join(c for c in unicodedata.normalize("NFD", (t or "").lower()) if not unicodedata.combining(c))
+
+
+def termos_busca(q):
+    return [p for p in (q or "").split() if p][:5]
+
+
+def where_palavras(colunas, q):
+    partes, args = [], []
+    for p in termos_busca(q):
+        t = escapar_like(p)
+        partes.append("(" + " OR ".join(f"{c} LIKE %s OR {c} LIKE %s" for c in colunas) + ")")
+        for _ in colunas:
+            args += [f"{t}%", f"% {t}%"]
+    return (" AND ".join(partes) or "1=1"), args
+
+
+def casa_palavras(texto, q):
+    palavras = sem_acento(texto).replace("-", " ").split()
+    return all(any(w.startswith(sem_acento(p)) for w in palavras) for p in termos_busca(q))
+
+
+def confirmou_exclusao():
+    return request.form.get("confirmacao", "").strip().lower() == "excluir"
 
 def chave_secreta():
     if os.getenv("SECRET_KEY"):
@@ -192,6 +248,8 @@ def init_db():
             "enc_externo": "TINYINT(1) NOT NULL DEFAULT 0", "agendar_retorno": "TINYINT(1) NOT NULL DEFAULT 0",
             "orientacoes": "TEXT NULL", "observacoes": "TEXT NULL",
             "altura": "VARCHAR(20) NULL", "imc": "VARCHAR(60) NULL",
+            "registro_tardio": "TINYINT(1) NOT NULL DEFAULT 0", "registrado_em": "DATETIME NULL",
+            "motivo_tardio": "VARCHAR(120) NULL",
         }
         for col, ddl in extras.items():
             cur.execute("SHOW COLUMNS FROM atendimentos LIKE %s", (col,))
@@ -208,10 +266,10 @@ def init_db():
         if cur.fetchone()["n"] == 0:
             cur.executemany(
                 "INSERT INTO alunos (nome, matricula, turma, data_nascimento) VALUES (%s,%s,%s,%s)",
-                [("Danúbia Coelho de Sousa", "2025120IIPI0009", "2° INFO", date(2009, 4, 19)),
-                 ("Geovane Moura Gomes", "2025120IIPI0012", "2° INFO", date(2010, 1, 28)),
-                 ("Maria Aparecida Coelho de Sousa", "2025120IIPI0032", "2° INFO", date(2009, 10, 21)),
-                 ("Sthefany Kailane Lima de Sousa", "2025120IIPI0036", "2° INFO", date(2010, 3, 20))],
+                [("Danúbia Coelho de Sousa", "2025120IIPI0009", "2º ano", date(2009, 4, 19)),
+                 ("Geovane Moura Gomes", "2025120IIPI0012", "2º ano", date(2010, 1, 28)),
+                 ("Maria Aparecida Coelho de Sousa", "2025120IIPI0032", "2º ano", date(2009, 10, 21)),
+                 ("Sthefany Kailane Lima de Sousa", "2025120IIPI0036", "2º ano", date(2010, 3, 20))],
             )
 
         cur.execute("SELECT COUNT(*) n FROM procedimentos_odonto")
@@ -234,11 +292,11 @@ def init_db():
             cur.executemany(
                 "INSERT INTO atendimentos (aluno_nome, queixa, turma, status, data_hora) VALUES (%s,%s,%s,%s,%s)",
                 [
-                    ("Geovane Moura Gomes", "Cefaleia intensa", "2° INFO", "Concluído", dt(hoje, 14, 32)),
-                    ("Danúbia Coelho de Sousa", "Dor abdominal leve", "2° INFO", "Retorno", dt(hoje, 15, 15)),
-                    ("Sthefany Kailane Lima de Sousa", "Corte na mão direita", "2° INFO", "Concluído", dt(hoje, 11, 48)),
-                    ("Maria Aparecida Coelho de Sousa", "Alergia cutânea", "2° INFO", "Encaminhado", dt(hoje, 10, 22)),
-                    ("Geovane Moura Gomes", "Dor de garganta", "2° INFO", "Concluído", dt(hoje - timedelta(days=1), 9, 40)),
+                    ("Geovane Moura Gomes", "Cefaleia intensa", "2º ano", "Concluído", dt(hoje, 14, 32)),
+                    ("Danúbia Coelho de Sousa", "Dor abdominal leve", "2º ano", "Retorno", dt(hoje, 15, 15)),
+                    ("Sthefany Kailane Lima de Sousa", "Corte na mão direita", "2º ano", "Concluído", dt(hoje, 11, 48)),
+                    ("Maria Aparecida Coelho de Sousa", "Alergia cutânea", "2º ano", "Encaminhado", dt(hoje, 10, 22)),
+                    ("Geovane Moura Gomes", "Dor de garganta", "2º ano", "Concluído", dt(hoje - timedelta(days=1), 9, 40)),
                 ],
             )
             cur.executemany(
@@ -317,7 +375,8 @@ def init_db():
         cur.execute("UPDATE usuarios SET campus='Paulistana' WHERE campus IS NULL AND perfil <> 'aluno'")
 
 
-        for col, ddl in {"trocar_senha": "TINYINT(1) NOT NULL DEFAULT 1", "email_recuperacao": "VARCHAR(120) NULL",
+        for col, ddl in {"usuario_teste": "TINYINT(1) NOT NULL DEFAULT 0",
+                         "trocar_senha": "TINYINT(1) NOT NULL DEFAULT 1", "email_recuperacao": "VARCHAR(120) NULL",
                          "telefone_recuperacao": "VARCHAR(20) NULL", "senha_alterada_em": "DATETIME NULL"}.items():
             cur.execute("SHOW COLUMNS FROM usuarios LIKE %s", (col,))
             if not cur.fetchone():
@@ -384,6 +443,57 @@ def init_db():
             cur.execute("INSERT INTO migracoes VALUES ('limpa_fora_expediente_2026', %s)", (agora(),))
             print(f"[ATLAS IF] Registros fora do expediente removidos: {n_atend} atendimento(s), "
                   f"{n_ret} retorno(s) e {n_sol} agendamento(s).")
+
+
+        cur.execute("SELECT 1 FROM migracoes WHERE nome = 'turmas_cursos_2026'")
+        if not cur.fetchone():
+            for n in (1, 2, 3):
+                for tabela in ("alunos", "atendimentos"):
+                    cur.execute(f"UPDATE {tabela} SET turma = %s WHERE turma LIKE %s OR turma LIKE %s OR turma LIKE %s",
+                                (f"{n}º ano", f"{n}°%", f"{n}º%", f"{n} ano%"))
+            cur.execute("UPDATE alunos SET curso = 'Técnico em Informática para Internet' WHERE curso LIKE '%nform%'")
+            cur.execute("INSERT INTO migracoes VALUES ('turmas_cursos_2026', %s)", (agora(),))
+
+
+        for col, ddl in {"aluno_id": "INT UNSIGNED NULL", "profissional_id": "INT UNSIGNED NULL",
+                         "atendimento_id": "INT UNSIGNED NULL", "criado_em": "DATETIME NULL"}.items():
+            cur.execute("SHOW COLUMNS FROM retornos LIKE %s", (col,))
+            if not cur.fetchone():
+                cur.execute(f"ALTER TABLE retornos ADD COLUMN {col} {ddl}")
+        cur.execute("UPDATE retornos r JOIN alunos al ON al.nome = r.aluno_nome SET r.aluno_id = al.id WHERE r.aluno_id IS NULL")
+        cur.execute("UPDATE retornos r JOIN atendimentos a ON a.aluno_nome = r.aluno_nome AND a.tipo = 'Retorno' "
+                    "AND r.motivo = LEFT(CONCAT('Retorno – ', a.queixa), 160) "
+                    "SET r.atendimento_id = a.id, r.profissional_id = COALESCE(r.profissional_id, a.profissional_id) "
+                    "WHERE r.atendimento_id IS NULL")
+        for col, ddl in {"respondido_em": "DATETIME NULL", "revertida": "TINYINT(1) NOT NULL DEFAULT 0"}.items():
+            cur.execute("SHOW COLUMNS FROM solicitacoes LIKE %s", (col,))
+            if not cur.fetchone():
+                cur.execute(f"ALTER TABLE solicitacoes ADD COLUMN {col} {ddl}")
+
+
+        cur.execute("SELECT 1 FROM migracoes WHERE nome = 'usuarios_teste_2026'")
+        if not cur.fetchone():
+            cur.execute("INSERT INTO usuarios (usuario, nome, cargo, campus, nivel, senha_hash, perfil, usuario_teste) "
+                        "VALUES (%s,'Usuário Teste','Enfermeira','Paulistana','Supervisor',%s,'profissional',1) "
+                        "ON DUPLICATE KEY UPDATE usuario_teste = 1",
+                        (USUARIO_TESTE, generate_password_hash(SENHA_PADRAO_SERVIDOR)))
+            cur.execute("SELECT id FROM alunos WHERE matricula = %s", (MATRICULA_TESTE,))
+            al = cur.fetchone()
+            if not al:
+                cur.execute("INSERT INTO alunos (nome, matricula, turma, curso, campus, data_nascimento, sexo) "
+                            "VALUES ('Aluno Teste', %s, '2º ano', 'Técnico em Informática para Internet', 'Paulistana', %s, 'M')",
+                            (MATRICULA_TESTE, NASCIMENTO_TESTE))
+                al = {"id": cur.lastrowid}
+            criar_login_aluno(cur, al["id"], MATRICULA_TESTE, "Aluno Teste", NASCIMENTO_TESTE)
+            cur.execute("UPDATE usuarios SET usuario_teste = 1 WHERE usuario = %s", (MATRICULA_TESTE.lower(),))
+            cur.execute("INSERT INTO migracoes VALUES ('usuarios_teste_2026', %s)", (agora(),))
+
+
+        cur.execute("SELECT 1 FROM migracoes WHERE nome = 'duracao_30min_2026'")
+        if not cur.fetchone():
+            cur.execute("UPDATE atendimentos SET finalizado_em = data_hora + INTERVAL 30 MINUTE, "
+                        "registrado_em = COALESCE(registrado_em, finalizado_em, data_hora) WHERE registro_tardio = 0")
+            cur.execute("INSERT INTO migracoes VALUES ('duracao_30min_2026', %s)", (agora(),))
     con.close()
 
 
@@ -490,7 +600,8 @@ def quando(d):
 def globais():
     d = agora()
     return {"data_curta": f"{d.day:02d} de {MESES[d.month - 1][:3]}. de {d.year}",
-            "csrf_token": csrf_token, "csrf_input": csrf_input, "texto_expediente": TEXTO_EXPEDIENTE}
+            "csrf_token": csrf_token, "csrf_input": csrf_input, "texto_expediente": TEXTO_EXPEDIENTE,
+            "siglas_curso": SIGLAS_CURSO, "versao": VERSAO}
 
 
 @app.template_filter("dataBR")

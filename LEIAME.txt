@@ -51,3 +51,33 @@ ACESSAR PELO CELULAR (sem hospedar)
 4) Se o Windows perguntar sobre o Firewall, clique em "Permitir acesso" (rede privada).
    Se não abrir: Painel de Controle > Firewall do Windows > Permitir um aplicativo > marque o Python.
 Fora do Wi-Fi (4G) só funciona hospedando o sistema ou usando um túnel (ngrok, Cloudflare Tunnel).
+NOVIDADES DA v2.7
+- Recusar solicitação: abre um formulário do próprio sistema (motivos prontos + justificativa obrigatória).
+  Solicitações recusadas ficam no Painel com o botão "Desfazer recusa e aceitar" (ex.: mudou o dia de PGD).
+- Declaração de comparecimento: cada atendimento dura 30 minutos (início + 30 min). No registro posterior
+  vale o término informado. Os atendimentos antigos foram corrigidos automaticamente ao rodar o app.py.
+- Cadastro de aluno: curso (Informática para Internet, Administração, Agropecuária, Mineração) e turma
+  (1º, 2º ou 3º ano) escolhidos em listas. Os alunos antigos com "2° INFO" viram "2º ano".
+- Excluir (atendimento, aluno, material): só apaga depois de digitar "excluir" na janela de confirmação.
+- Anamnese: só Alergias e Medicamentos em uso são obrigatórios (lista ANAMNESE_OBRIGATORIA em rotas_atendimento.py).
+  Sinais vitais: obrigatórios PA, FC, temperatura e saturação; FR, peso, altura e glicemia são opcionais (REGRAS_SINAIS).
+- Pesquisa: em Alunos, Histórico, Materiais e no Novo Atendimento as sugestões aparecem a partir da 1ª letra
+  e a lista se atualiza sozinha, sem apertar Enter.
+- Procedimentos: o que foi aferido nos sinais vitais já vem marcado (etiqueta "automático").
+- Retorno: data e horário separados; só horários do expediente (8h–12h e 14h–18h). Se escolher sábado,
+  domingo, feriado ou recesso, o sistema avisa e oferece o botão para ir ao próximo dia útil.
+- QR Code: fica fora do sistema. Ao rodar o app.py, é gerado o arquivo QR_Code_ATLAS_IF.svg na pasta do
+  projeto (com o endereço do Wi-Fi, ou o de URL_PUBLICA quando hospedar). Abra e imprima.
+- Registro posterior (sistema fora do ar / sem internet): no Novo Atendimento, botão "Registro posterior".
+  Informe o horário REAL de início e término e o motivo; o registro fica marcado no Histórico.
+  Se a conexão cair na hora de finalizar, o atendimento fica guardado no navegador e aparece um aviso no topo
+  das telas com "Enviar agora" quando a conexão voltar. O formulário também é salvo como rascunho enquanto
+  é preenchido e volta preenchido se o servidor recusar algum dado.
+- Portal do aluno: o retorno marcado no atendimento aparece em destaque no Painel e em "Meus atendimentos"
+  (dia, horário, profissional e motivo). Quando o profissional desfaz uma recusa, o pedido muda para
+  "Confirmado" com o aviso "Recusa desfeita", e o painel do aluno mostra as novidades dos últimos 3 dias.
+- Busca: "Da" encontra só nomes com palavra começando por "Da" (Danúbia), e não "Aparecida".
+- Cadastro de aluno: o campus é preenchido sozinho (Paulistana).
+- Temperatura: ao digitar 3 números (365) vira 36,5 automaticamente.
+- Usuários de teste (não pedem troca de senha): servidor "teste" / setorsaude2026 (Supervisor) e
+  aluno 2025120IIPI9999 / 01012009. No primeiro acesso dos outros usuários há o botão "Trocar depois".

@@ -1,7 +1,8 @@
 import importlib
 import os
 
-from nucleo import app, init_db
+from nucleo import app, init_db, ip_da_rede, VERSAO
+from qrcodigo import QR
 
 MODULOS = ["rotas_acesso", "rotas_agendamento", "rotas_odonto_materiais", "rotas_atendimento"]
 for _m in MODULOS:
@@ -13,24 +14,23 @@ for _m in MODULOS:
         print(f"[ATLAS IF] Aviso: {_m}.py ainda não foi adicionado ao projeto.")
 
 
-def ip_da_rede():
-    import socket
-    try:
-        with socket.socket(socket.AF_INET, socket.SOCK_DGRAM) as s:
-            s.connect(("10.255.255.255", 1))
-            return s.getsockname()[0]
-    except OSError:
-        return None
-
-
 if __name__ == "__main__":
     init_db()
     porta = int(os.getenv("PORTA", 5000))
     if os.environ.get("WERKZEUG_RUN_MAIN") != "true":
         ip = ip_da_rede()
-        print("\n  ATLAS IF rodando:")
+        print(f"\n  ATLAS IF {VERSAO} rodando a partir de: {os.path.dirname(os.path.abspath(__file__))}")
         print(f"   - Neste computador:  http://127.0.0.1:{porta}")
+        url = os.getenv("URL_PUBLICA") or (f"http://{ip}:{porta}/" if ip else None)
         if ip:
-            print(f"   - No celular (mesmo Wi-Fi):  http://{ip}:{porta}\n")
+            print(f"   - No celular (mesmo Wi-Fi):  http://{ip}:{porta}")
+        if url:
+            arquivo = os.path.join(os.path.dirname(os.path.abspath(__file__)), "QR_Code_ATLAS_IF.svg")
+            try:
+                with open(arquivo, "w", encoding="utf-8") as f:
+                    f.write(QR(url).svg())
+                print(f"   - QR Code para imprimir:     {arquivo}  ({url})\n")
+            except OSError:
+                pass
     
     app.run(host="0.0.0.0", port=porta, debug=True, use_debugger=False)

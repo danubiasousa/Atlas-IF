@@ -6,15 +6,19 @@
 <div class="page-head">
   <div>
     <h1>Alunos</h1>
-    <p>{{ alunos|length }} {{ ('aluno encontrado' if filtrado else 'aluno cadastrado') if alunos|length == 1 else ('alunos encontrados' if filtrado else 'alunos cadastrados') }}</p>
+    <p data-contagem="alunos">{{ alunos|length }} {{ ('aluno encontrado' if filtrado else 'aluno cadastrado') if alunos|length == 1 else ('alunos encontrados' if filtrado else 'alunos cadastrados') }}</p>
   </div>
   <button type="button" class="btn-primario" id="abrir-modal">{{ icon('plus', 16) }}Novo Aluno</button>
 </div>
 
 <form class="card filtros" method="get" action="{{ url_for('alunos') }}">
-  <div class="busca-hist">{{ icon('search', 16) }}<input type="search" name="q" value="{{ q }}" placeholder="Buscar por nome, matrícula ou turma..."></div>
-  <select name="turma" onchange="this.form.submit()">
-    <option value="">Todas</option>
+  <div class="busca-hist">{{ icon('search', 16) }}<input type="search" name="q" value="{{ q }}" placeholder="Buscar por nome ou matrícula..." data-busca="alunos" autocomplete="off"></div>
+  <select name="curso" onchange="this.form.submit()" title="Curso">
+    <option value="">Todos os cursos</option>
+    {% for c in cursos %}<option value="{{ c }}" {{ 'selected' if c == curso }}>{{ c|replace('Técnico em ', '') }}</option>{% endfor %}
+  </select>
+  <select name="turma" onchange="this.form.submit()" title="Turma">
+    <option value="">Todas as turmas</option>
     {% for t in turmas %}<option value="{{ t }}" {{ 'selected' if t == turma }}>{{ t }}</option>{% endfor %}
   </select>
   <input type="date" name="data" value="{{ data }}" onchange="this.form.submit()" title="Alunos atendidos na data">
@@ -23,12 +27,12 @@
 <section class="card tabela-card">
   <table class="tabela">
     <thead><tr><th>Aluno</th><th>Turma</th><th>Matrícula</th><th class="c">Atendimentos</th><th>Último</th><th>Status</th><th></th></tr></thead>
-    <tbody>
+    <tbody data-resultados="alunos">
     {% for a in alunos %}
       <tr>
         <td><div class="aluno-cel"><span class="avatar">{{ a.nome|iniciais }}</span>
           <div><strong>{{ a.nome }}</strong><small>{{ a.curso or '—' }}</small></div></div></td>
-        <td><span class="turma-tag mono">{{ a.turma or '—' }}</span></td>
+        <td><span class="turma-tag mono">{{ a.turma or '—' }}{% if a.curso in siglas_curso %} · {{ siglas_curso[a.curso] }}{% endif %}</span></td>
         <td class="mono mat">{{ a.matricula }}</td>
         <td class="c total">{{ a.total }}</td>
         <td class="ult">{{ a.ultimo|dataBR if a.ultimo else '–' }}</td>
@@ -62,11 +66,15 @@
         <div class="campo"><label for="m-mat">Matrícula</label><input type="text" id="m-mat" name="matricula" class="mono" required pattern="[A-Za-z0-9]{6,20}" maxlength="20" title="Só letras e números, de 6 a 20 caracteres (ex.: 2025120IIPI0009)" placeholder="2025120IIPI0000"></div>
         <div class="campo"><label for="m-nasc">Data de nascimento</label><input type="date" id="m-nasc" name="data_nascimento" required min="1950-01-01"></div>
       </div>
-      <div class="grid g2"><div class="campo"><label for="m-turma">Turma</label><input type="text" id="m-turma" name="turma" maxlength="40" placeholder="2° INFO"></div>
+      <div class="campo"><label for="m-curso">Curso</label><select id="m-curso" name="curso" required>
+        <option value="">Selecione o curso</option>
+        {% for c in cursos %}<option value="{{ c }}">{{ c }}</option>{% endfor %}</select></div>
+      <div class="grid g2"><div class="campo"><label for="m-turma">Turma</label><select id="m-turma" name="turma" required>
+          <option value="">Selecione</option>
+          {% for t in opcoes_turma %}<option value="{{ t }}">{{ t }}</option>{% endfor %}</select></div>
         <div class="campo"><label for="m-sexo">Sexo</label><select id="m-sexo" name="sexo" required>
           <option value="">Selecione</option><option value="F">Feminino</option><option value="M">Masculino</option></select></div></div>
-      <div class="campo"><label for="m-curso">Curso</label><input type="text" id="m-curso" name="curso" maxlength="120" placeholder="Técnico em Informática para Internet"></div>
-      <div class="campo"><label for="m-campus">Campus</label><input type="text" id="m-campus" name="campus" maxlength="60" placeholder="Paulistana"></div>
+      <input type="hidden" name="campus" value="Paulistana">
       <div class="campo" id="campo-ativo" hidden><label for="m-ativo">Situação</label><select id="m-ativo" name="ativo">
         <option value="1">Ativo</option><option value="0">Inativo (não consegue entrar no sistema)</option></select></div>
     </div>
@@ -86,13 +94,10 @@
     const urlEditar = "{{ url_for('editar_aluno', aluno_id=0) }}";
     const urlExcluir = "{{ url_for('excluir_aluno', aluno_id=0) }}";
     const campos = {nome: 'm-nome', matricula: 'm-mat', data_nascimento: 'm-nasc', turma: 'm-turma', sexo: 'm-sexo',
-                    curso: 'm-curso', campus: 'm-campus', ativo: 'm-ativo'};
+                    curso: 'm-curso', ativo: 'm-ativo'};
     const btnExcluir = document.getElementById('excluir-aluno');
-    let atual = null;
-
     function abrir(d) {
       f.reset();
-      atual = d;
       const edit = !!d;
       f.action = edit ? urlEditar.replace('/0/', `/${d.id}/`) : urlNovo;
       document.getElementById('modal-aluno-titulo').textContent = edit ? 'Editar Aluno' : 'Cadastrar Novo Aluno';
@@ -101,18 +106,15 @@
       btnExcluir.hidden = !edit;
       if (edit) {
         btnExcluir.formAction = urlExcluir.replace('/0/', `/${d.id}/`);
+        btnExcluir.dataset.confirmarExclusao = Number(d.total) > 0
+          ? `${d.nome} tem atendimentos registrados. Para manter o histórico, o cadastro será DESATIVADO (não apagado).`
+          : `Excluir o cadastro e o login de ${d.nome}? Essa ação não pode ser desfeita.`;
         for (const [k, id] of Object.entries(campos)) document.getElementById(id).value = d[k] ?? '';
       }
       m.showModal();
     }
     document.getElementById('abrir-modal').onclick = () => abrir(null);
-    document.querySelectorAll('.editar').forEach(b => (b.onclick = () => abrir({...b.dataset})));
-    btnExcluir.onclick = e => {
-      const aviso = Number(atual.total) > 0
-        ? `${atual.nome} tem atendimentos registrados. O cadastro será DESATIVADO (não excluído) para manter o histórico. Continuar?`
-        : `Excluir o cadastro e o login de ${atual.nome}? Essa ação não pode ser desfeita.`;
-      if (!confirm(aviso)) e.preventDefault();
-    };
+    document.addEventListener('click', e => { const b = e.target.closest('.editar'); if (b) abrir({...b.dataset}); });
     m.querySelectorAll('.fechar').forEach(b => (b.onclick = () => m.close()));
     m.addEventListener('click', e => { if (e.target === m) m.close(); });
   })();
