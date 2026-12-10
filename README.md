@@ -151,7 +151,3 @@ schema.sql                  tabelas do banco
 templates/                  páginas HTML
 static/                     CSS, JavaScript e imagens
 ```
-
-## Situação atual
-
-Formulários, banco de dados, segurança e cadastrar/consultar/editar/excluir funcionando. Ainda falta levar o ORM para as outras tabelas, fazer mais testes com o setor e hospedar o sistema (Marco 6).
