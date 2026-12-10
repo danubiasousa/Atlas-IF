@@ -37,6 +37,9 @@ DB_CONFIG = {
 }
 DB_NAME = os.getenv("DB_NAME", "atlas_if")
 
+if os.getenv("DB_SSL") == "1":
+    DB_CONFIG["ssl"] = {"ca": "/etc/ssl/certs/ca-certificates.crt"}
+
 CURSOS = ["Técnico em Informática para Internet", "Técnico em Administração", "Técnico em Agropecuária",
           "Técnico em Mineração"]
 SIGLAS_CURSO = {"Técnico em Informática para Internet": "INFO", "Técnico em Administração": "ADM",
