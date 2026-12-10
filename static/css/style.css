@@ -21,10 +21,10 @@ body { font-family: 'Inter', system-ui, sans-serif; color: var(--texto); backgro
   background: linear-gradient(135deg, #00563a 0%, #00704a 100%);
 }
 .logos { display: flex; align-items: center; gap: 26px; margin-bottom: 44px; }
-.logo-if { height: 52px; width: auto; }
-.logos-divider { width: 1px; height: 90px; background: rgba(255,255,255,.35); }
-.logo-atlas { display: flex; flex-direction: column; align-items: center; gap: 8px; }
-.logo-atlas img { width: 90px; height: 90px; border-radius: 50%; object-fit: cover; background: #00502f; }
+.logo-if { height: 70px; width: auto; }
+.logos-divider { width: 1px; height: 100px; background: rgba(255,255,255,.35); }
+.logo-atlas { display: flex; flex-direction: column; align-items: center; gap: 10px; }
+.logo-atlas img { width: 76px; height: 76px; border-radius: 50%; object-fit: cover; background: #00502f; }
 .logo-atlas span { font-size: 12px; font-weight: 700; letter-spacing: 2px; }
 
 .brand-title { font-size: 48px; font-weight: 800; letter-spacing: -1px; margin-bottom: 26px; }
@@ -171,4 +171,4 @@ form > button[type=submit]:disabled { opacity: .5; cursor: not-allowed; }
 .sugestoes li small { margin-left: auto; padding-left: 10px; font-size: 11.5px; color: #9ca3af; }
 .sugestoes li:hover, .sugestoes li.ativo { background: #ecfdf5; }.btn-depois { margin-top: 8px; color: #0b6b43 !important; background: #fff !important; border: 1px solid #b7dcc8 !important; box-shadow: none !important; }
 .btn-depois:hover { background: #f0faf5 !important; filter: none; }
-
+@media (max-width: 420px) { .logos { gap: 18px; } .logo-if { height: 54px; } .logos-divider { height: 80px; } .logo-atlas img { width: 60px; height: 60px; } }
