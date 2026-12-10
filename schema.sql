@@ -168,3 +168,9 @@ CREATE TABLE IF NOT EXISTS migracoes (
     nome      VARCHAR(60) NOT NULL PRIMARY KEY,
     feita_em  DATETIME    NOT NULL
 ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;
+
+CREATE TABLE IF NOT EXISTS fotos_perfil (
+    usuario_id     INT UNSIGNED NOT NULL PRIMARY KEY,
+    imagem         MEDIUMBLOB   NOT NULL,
+    atualizado_em  DATETIME     NOT NULL
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;

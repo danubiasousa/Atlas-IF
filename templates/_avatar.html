@@ -1,0 +1,11 @@
+{% macro avatar_usuario(uid, nome, classe='avatar') -%}
+{%- set v = foto_usuario(uid) -%}
+{%- if v is not none -%}<img class="{{ classe }} avatar-foto" src="{{ url_for('foto_perfil', uid=uid, v=v) }}" alt="Foto de {{ nome }}">
+{%- else -%}<span class="{{ classe }}">{{ nome|iniciais }}</span>{%- endif -%}
+{%- endmacro %}
+
+{% macro avatar_aluno(aluno_id, nome, classe='avatar') -%}
+{%- set f = foto_aluno(aluno_id) -%}
+{%- if f -%}<img class="{{ classe }} avatar-foto" src="{{ url_for('foto_perfil', uid=f[0], v=f[1]) }}" alt="Foto de {{ nome }}">
+{%- else -%}<span class="{{ classe }}">{{ nome|iniciais }}</span>{%- endif -%}
+{%- endmacro %}

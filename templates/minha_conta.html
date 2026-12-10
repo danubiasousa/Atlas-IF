@@ -1,4 +1,5 @@
 {% extends "base_app.html" %}
+{% from "_avatar.html" import avatar_usuario %}
 {% block titulo %}Minha conta · ATLAS IF{% endblock %}
 
 {% block conteudo %}
@@ -7,6 +8,59 @@
     <h1>Minha conta</h1>
     <p>{{ user.usuario }}{% if user.senha_alterada_em %} · senha alterada em {{ user.senha_alterada_em|datahora }}{% endif %}</p>
   </div></div>
+
+  <div class="card passo foto-card">
+    <h3>Foto de perfil</h3>
+    <div class="foto-linha">
+      <div class="foto-previa" id="foto-previa">{{ avatar_usuario(user.id, user.nome, 'avatar-perfil') }}</div>
+      <div class="foto-acoes">
+        <p class="nota">A foto aparece no menu e nas listas do sistema. Use uma foto do rosto; ela é cortada em quadrado.</p>
+        <form method="post" action="{{ url_for('minha_conta') }}" id="form-foto">{{ csrf_input() }}
+          <input type="hidden" name="acao" value="foto">
+          <input type="hidden" name="foto_dados" id="foto-dados">
+          <input type="file" id="foto-arquivo" accept="image/*" hidden>
+          <div class="foto-botoes">
+            <button type="button" class="btn-sec" id="foto-escolher">Escolher foto</button>
+            <button type="submit" class="btn-primario" id="foto-salvar" hidden>Salvar foto</button>
+          </div>
+        </form>
+        {% if foto_usuario(user.id) is not none %}
+        <form method="post" action="{{ url_for('minha_conta') }}" data-confirmar="Remover a sua foto de perfil?" data-confirmar-botao="Remover">{{ csrf_input() }}
+          <input type="hidden" name="acao" value="remover_foto">
+          <button type="submit" class="link-remover-foto">Remover foto</button>
+        </form>
+        {% endif %}
+      </div>
+    </div>
+  </div>
+  <script>
+    (() => {
+      const arquivo = document.getElementById('foto-arquivo'), dados = document.getElementById('foto-dados');
+      const previa = document.getElementById('foto-previa'), salvar = document.getElementById('foto-salvar');
+      document.getElementById('foto-escolher').onclick = () => arquivo.click();
+      arquivo.onchange = () => {
+        const f = arquivo.files[0];
+        if (!f) return;
+        const img = new Image();
+        img.onload = () => {
+          const lado = Math.min(img.width, img.height), tam = 320;
+          const c = document.createElement('canvas'); c.width = c.height = tam;
+          const ctx = c.getContext('2d');
+          ctx.fillStyle = '#fff'; ctx.fillRect(0, 0, tam, tam);
+          ctx.drawImage(img, (img.width - lado) / 2, (img.height - lado) / 2, lado, lado, 0, 0, tam, tam);
+          dados.value = c.toDataURL('image/jpeg', 0.85);
+          previa.innerHTML = '';
+          const nova = document.createElement('img');
+          nova.className = 'avatar-perfil avatar-foto'; nova.alt = 'Prévia da foto'; nova.src = dados.value;
+          previa.appendChild(nova);
+          salvar.hidden = false;
+          URL.revokeObjectURL(img.src);
+        };
+        img.onerror = () => alert('Não foi possível abrir essa imagem. Tente uma foto JPG ou PNG.');
+        img.src = URL.createObjectURL(f);
+      };
+    })();
+  </script>
 
   <form class="card passo" method="post" action="{{ url_for('minha_conta') }}" data-form-senha autocomplete="off">{{ csrf_input() }}
     <input type="hidden" name="acao" value="senha">

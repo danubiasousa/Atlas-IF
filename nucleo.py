@@ -391,6 +391,9 @@ def init_db():
             cur.execute("ALTER TABLE atendimentos ADD COLUMN finalizado_em DATETIME NULL")
 
 
+        cur.execute("CREATE TABLE IF NOT EXISTS fotos_perfil (usuario_id INT UNSIGNED NOT NULL PRIMARY KEY, "
+                    "imagem MEDIUMBLOB NOT NULL, atualizado_em DATETIME NOT NULL) "
+                    "ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci")
         cur.execute("CREATE TABLE IF NOT EXISTS migracoes (nome VARCHAR(60) PRIMARY KEY, feita_em DATETIME NOT NULL)")
         cur.execute("SELECT 1 FROM migracoes WHERE nome = 'senhas_padrao_2026'")
         if not cur.fetchone():
@@ -605,6 +608,42 @@ def globais():
     return {"data_curta": f"{d.day:02d} de {MESES[d.month - 1][:3]}. de {d.year}",
             "csrf_token": csrf_token, "csrf_input": csrf_input, "texto_expediente": TEXTO_EXPEDIENTE,
             "siglas_curso": SIGLAS_CURSO, "versao": VERSAO}
+
+
+def _mapa_fotos():
+    if "mapa_fotos" not in g:
+        por_usuario, por_aluno = {}, {}
+        if "user_id" in session:
+            try:
+                with get_db().cursor() as cur:
+                    cur.execute("SELECT f.usuario_id, f.atualizado_em, al.id AS aluno_id FROM fotos_perfil f "
+                                "LEFT JOIN alunos al ON al.usuario_id = f.usuario_id")
+                    for r in cur.fetchall():
+                        v = int(r["atualizado_em"].timestamp()) if r["atualizado_em"] else 0
+                        por_usuario[r["usuario_id"]] = v
+                        if r["aluno_id"]:
+                            por_aluno[r["aluno_id"]] = (r["usuario_id"], v)
+            except Exception:
+                pass
+        g.mapa_fotos = (por_usuario, por_aluno)
+    return g.mapa_fotos
+
+
+def foto_usuario(uid):
+    try:
+        return _mapa_fotos()[0].get(int(uid))
+    except (TypeError, ValueError):
+        return None
+
+
+def foto_aluno(aluno_id):
+    try:
+        return _mapa_fotos()[1].get(int(aluno_id))
+    except (TypeError, ValueError):
+        return None
+
+
+app.jinja_env.globals.update(foto_usuario=foto_usuario, foto_aluno=foto_aluno)
 
 
 @app.template_filter("dataBR")

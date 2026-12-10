@@ -1,4 +1,5 @@
 {% extends "base_app.html" %}
+{% from "_avatar.html" import avatar_usuario, avatar_aluno %}
 {% set ativo = 'painel' %}
 {% block titulo %}Painel de Controle · ATLAS IF{% endblock %}
 
@@ -18,7 +19,7 @@
   </div>
   {% if solicitacoes %}
     {% for s in solicitacoes %}
-    <div class="linha"><span class="avatar">{{ s.aluno_nome|iniciais }}</span>
+    <div class="linha">{{ avatar_aluno(s.aluno_id, s.aluno_nome) }}
       <div class="grow"><strong>{{ s.aluno_nome }}</strong>
         <small>{% if s.tipo %}{{ s.tipo }}{% endif %}{% if s.data_preferencial %} · {{ s.data_preferencial|dataBR }} às {{ s.horario|horario }}{% endif %}</small>
         <small>{{ s.motivo }}{% if s.em_aula %} · <b>em horário de aula</b>{% endif %}</small></div>
@@ -41,7 +42,7 @@
     <span class="badge vermelho">{{ recusadas|length }} recusada{{ 's' if recusadas|length != 1 }}</span>
   </div>
   {% for s in recusadas %}
-  <div class="linha"><span class="avatar">{{ s.aluno_nome|iniciais }}</span>
+  <div class="linha">{{ avatar_aluno(s.aluno_id, s.aluno_nome) }}
     <div class="grow"><strong>{{ s.aluno_nome }}</strong>
       <small>{% if s.tipo %}{{ s.tipo }}{% endif %}{% if s.data_preferencial %} · {{ s.data_preferencial|dataBR }} às {{ s.horario|horario }}{% endif %}</small>
       {% if s.justificativa %}<small>Justificativa: {{ s.justificativa }}</small>{% endif %}</div>
@@ -80,7 +81,7 @@
     <div class="card-head"><h3>Atendimentos Recentes</h3><a class="link" href="{{ url_for('historico') }}">Ver todos</a></div>
     {% for a in recentes %}
     <div class="linha">
-      <span class="avatar">{{ a.aluno_nome|iniciais }}</span>
+      {{ avatar_aluno(a.aluno_id, a.aluno_nome) }}
       <div class="grow"><strong>{{ a.aluno_nome }}</strong><small>{{ a.queixa }} · <span class="mono">{{ a.turma }}</span></small></div>
       <div class="direita"><span class="mono hora">{{ a.data_hora|hora }}</span>
         <span class="badge {{ {'Concluído':'verde','Retorno':'amarelo','Encaminhado':'azul'}[a.status] }}">{{ a.status }}</span></div>

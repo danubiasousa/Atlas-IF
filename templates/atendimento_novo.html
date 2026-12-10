@@ -1,4 +1,5 @@
 {% extends "base_app.html" %}
+{% from "_avatar.html" import avatar_usuario, avatar_aluno %}
 {% set ativo = 'tardio' if tardio else 'atendimento' %}
 {% block titulo %}{{ 'Registro Posterior' if tardio else 'Novo Atendimento' }} · ATLAS IF{% endblock %}
 
@@ -39,7 +40,7 @@
   <div class="flash erro" id="aviso-offline" hidden></div>
 
   <div class="card resp">
-    <span class="avatar">{{ session['nome']|iniciais }}</span>
+    {{ avatar_usuario(session['user_id'], session['nome']) }}
     <div class="grow"><small>Profissional responsável</small><strong>{{ session['nome'] }} – {{ session['cargo'] }}</strong></div>
     <span class="tag-sessao">Sessão individual</span>
   </div>

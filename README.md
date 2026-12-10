@@ -49,6 +49,7 @@ No login dos servidores, basta digitar o nome.sobrenome que o sistema completa c
 - Declaração de comparecimento preenchida automaticamente, para o aluno que veio no horário de aula
 - Controle de materiais e medicamentos, com aviso quando o estoque está baixo
 - Confirmações (como voltar a senha de um aluno ou desativar um usuário) aparecem numa janela no visual do próprio sistema
+- Foto de perfil para alunos e profissionais, em "Minha conta". A foto aparece no menu e nas listas (alunos, usuários, painel e histórico). Fica guardada no banco, não no disco do servidor, para não sumir no Render
 - Funciona no computador e no celular
 
 O setor não emite atestado, porque no campus não tem médico. Quando precisa, o aluno é encaminhado para a regional.

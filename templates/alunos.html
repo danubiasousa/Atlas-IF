@@ -1,4 +1,5 @@
 {% extends "base_app.html" %}
+{% from "_avatar.html" import avatar_usuario, avatar_aluno %}
 {% set ativo = 'alunos' %}
 {% block titulo %}Alunos · ATLAS IF{% endblock %}
 
@@ -30,7 +31,7 @@
     <tbody data-resultados="alunos">
     {% for a in alunos %}
       <tr>
-        <td><div class="aluno-cel"><span class="avatar">{{ a.nome|iniciais }}</span>
+        <td><div class="aluno-cel">{{ avatar_aluno(a.id, a.nome) }}
           <div><strong>{{ a.nome }}</strong><small>{{ a.curso or '—' }}</small></div></div></td>
         <td><span class="turma-tag mono">{{ a.turma or '—' }}{% if a.curso in siglas_curso %} · {{ siglas_curso[a.curso] }}{% endif %}</span></td>
         <td class="mono mat">{{ a.matricula }}</td>

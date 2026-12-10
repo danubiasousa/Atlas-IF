@@ -1,4 +1,5 @@
 {% extends "base_app.html" %}
+{% from "_avatar.html" import avatar_usuario, avatar_aluno %}
 {% set ativo = 'historico' %}
 {% block titulo %}Editar Atendimento · ATLAS IF{% endblock %}
 
@@ -10,7 +11,7 @@
   </div>
 
   <div class="card resp">
-    <span class="avatar">{{ a.aluno_nome|iniciais }}</span>
+    {{ avatar_aluno(a.aluno_id, a.aluno_nome) }}
     <div class="grow"><small>Aluno(a) · {{ a.matricula or 'sem matrícula' }} · {{ a.turma or 'sem turma' }}</small><strong>{{ a.aluno_nome }}</strong></div>
     <span class="tag-sessao">{{ a.prof_nome or 'Profissional não informado' }}</span>
   </div>

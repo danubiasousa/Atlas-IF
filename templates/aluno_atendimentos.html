@@ -1,4 +1,5 @@
 {% extends "base_app.html" %}
+{% from "_avatar.html" import avatar_usuario, avatar_aluno %}
 {% set ativo = 'meus' %}
 {% block titulo %}Meus atendimentos · ATLAS IF{% endblock %}
 
@@ -44,7 +45,7 @@
 {% for r in registros %}
 <details class="card hist">
   <summary>
-    <span class="avatar">{{ r.aluno_nome|iniciais }}</span>
+    {{ avatar_aluno(r.aluno_id, r.aluno_nome) }}
     <div class="grow"><strong>{{ r.aluno_nome }}</strong><small>{{ r.queixa }}</small></div>
     <div class="tags">
       <span class="tag {{ 'atendimento' if r.tipo == 'Retorno' else r.tipo|lower }}">{{ 'Atendimento' if r.tipo == 'Retorno' else r.tipo }}</span>

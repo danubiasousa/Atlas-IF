@@ -118,3 +118,5 @@ AJUSTES DE DEZEMBRO/2026
 - O logo do estetoscópio passou a ter fundo branco.
 - Recuperação de senha só por e-mail: o SMS saiu (não tem opção gratuita). O primeiro acesso e a tela
   Minha conta pedem só o e-mail de recuperação. A coluna telefone_recuperacao continua no banco, sem uso.
+- Foto de perfil: em Minha conta, alunos e profissionais escolhem uma foto (cortada em quadrado no próprio navegador).
+  Fica na tabela fotos_perfil do banco (criada sozinha ao iniciar). Aluno só vê a própria foto e a dos profissionais.

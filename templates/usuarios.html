@@ -1,4 +1,5 @@
 {% extends "base_app.html" %}
+{% from "_avatar.html" import avatar_usuario, avatar_aluno %}
 {% set ativo = 'usuarios' %}
 {% block titulo %}Usuários · ATLAS IF{% endblock %}
 
@@ -23,7 +24,7 @@
     <tbody>
     {% for u in lista %}
       <tr class="{{ 'inativo' if not u.ativo }}">
-        <td><div class="aluno-cel"><span class="avatar">{{ u.nome|iniciais }}</span>
+        <td><div class="aluno-cel">{{ avatar_usuario(u.id, u.nome) }}
           <div><strong>{{ u.nome }}</strong><small>{{ u.cargo or '—' }} · {{ u.usuario }}</small></div></div></td>
         <td class="campus-cel">{{ u.campus or 'Paulistana' }}</td>
         <td><span class="badge {{ 'azul' if u.nivel == 'Supervisor' else 'verde' }}">{{ u.nivel }}</span></td>

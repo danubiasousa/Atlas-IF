@@ -1,4 +1,5 @@
 {% from "_icons.html" import icon %}
+{% from "_avatar.html" import avatar_usuario, avatar_aluno %}
 <!DOCTYPE html>
 <html lang="pt-BR">
 <head>
@@ -44,7 +45,7 @@
 
     <div class="side-user">
       <div class="user-linha">
-        <span class="avatar-lg">{{ session['nome']|iniciais }}</span>
+        {{ avatar_usuario(session['user_id'], session['nome'], 'avatar-lg') }}
         <div><strong>{{ session['nome'] }}</strong><small>{{ session['cargo'] }}{% if session['perfil'] == 'aluno' and session['turma'] %} · {{ session['turma'] }}{% endif %} · Paulistana</small></div>
       </div>
       <div class="side-links">

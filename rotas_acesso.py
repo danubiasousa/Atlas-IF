@@ -1,4 +1,7 @@
 from nucleo import *  
+import base64
+import binascii
+from flask import Response
 
 def buscar_usuario(texto):
     texto = (texto or "").strip().lower().replace(" ", "")
@@ -334,6 +337,9 @@ def minha_conta():
         return redirect(url_for("login"))
     if request.method == "POST":
         f = request.form
+        if f.get("acao") in ("foto", "remover_foto"):
+            salvar_foto_perfil(user["id"], f.get("foto_dados", "") if f.get("acao") == "foto" else None)
+            return redirect(url_for("minha_conta"))
         if not check_password_hash(user["senha_hash"], f.get("atual", "")):
             flash("Senha atual incorreta.", "erro")
             return redirect(url_for("minha_conta"))
@@ -650,3 +656,45 @@ def status_usuario(uid):
 def sair():
     session.clear()
     return redirect(url_for("login"))
+
+
+FOTO_MAX_BYTES = 400 * 1024
+
+
+def salvar_foto_perfil(uid, dados):
+    with get_db().cursor() as cur:
+        if dados is None:
+            cur.execute("DELETE FROM fotos_perfil WHERE usuario_id = %s", (uid,))
+            flash("Foto de perfil removida.", "ok")
+            return
+        prefixo = "data:image/jpeg;base64,"
+        try:
+            if not dados.startswith(prefixo):
+                raise ValueError
+            imagem = base64.b64decode(dados[len(prefixo):], validate=True)
+        except (ValueError, binascii.Error):
+            flash("Não foi possível ler a imagem. Escolha outra foto.", "erro")
+            return
+        if not imagem.startswith(b"\xff\xd8") or len(imagem) > FOTO_MAX_BYTES:
+            flash("Imagem inválida ou grande demais. Escolha outra foto.", "erro")
+            return
+        cur.execute("REPLACE INTO fotos_perfil (usuario_id, imagem, atualizado_em) VALUES (%s,%s,%s)",
+                    (uid, imagem, agora()))
+    flash("Foto de perfil atualizada.", "ok")
+
+
+@app.route("/foto/<int:uid>")
+@login_required
+def foto_perfil(uid):
+    with get_db().cursor() as cur:
+        if session.get("perfil") == "aluno" and uid != session.get("user_id"):
+            cur.execute("SELECT perfil FROM usuarios WHERE id = %s", (uid,))
+            alvo = cur.fetchone()
+            if not alvo or alvo["perfil"] == "aluno":
+                return "", 404
+        cur.execute("SELECT imagem FROM fotos_perfil WHERE usuario_id = %s", (uid,))
+        row = cur.fetchone()
+    if not row:
+        return "", 404
+    return Response(bytes(row["imagem"]), mimetype="image/jpeg",
+                    headers={"Cache-Control": "private, max-age=604800"})
