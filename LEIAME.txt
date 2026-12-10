@@ -118,3 +118,6 @@ AJUSTES DE DEZEMBRO/2026
 - Telas de atendimento, registro posterior, edição de atendimento e Minha conta ocupam a largura toda.
 - Procedimentos: saíram Nebulização e Inalação (o campus não oferece). Atendimentos antigos não mudam.
 - Sinais vitais: temperatura e saturação passaram a ser opcionais.
+- QR Code em tela cheia: botão "Mostrar QR Code" na tela de login e no menu lateral (acima de Minha conta).
+  Abre o código com o endereço do site por cima do sistema; Esc ou clique fora fecha.
+  O endereço vem do próprio site (ou de URL_PUBLICA). O arquivo QR_Code_ATLAS_IF.svg continua servindo para imprimir.
